@@ -1,0 +1,2032 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Happy Birthday ♥</title>
+  <meta name="description" content="An interactive birthday celebration card." />
+  <meta name="theme-color" content="#f7e7dc" />
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Fraunces:opsz,wght@9..144,600;9..144,700;9..144,900&display=swap" rel="stylesheet" />
+
+  <!-- GSAP 3.12.5 CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+  <script>document.documentElement.classList.add('js')</script>
+
+  <!-- Inline Styles (from birthday.css) -->
+  <style>
+    :root {
+      /* --- warm paper (Act 1 + the tree's dawn) --- */
+      --paper-0:  #fff6ee;
+      --paper-1:  #f9e2d2;
+      --paper-2:  #f2c9b8;
+
+      /* --- rose flood (Acts 2–3) --- */
+      --rose-deep: #a80f43;
+      --rose:      #d4235c;
+      --rose-lift: #ff5f86;
+      --wine:      #6e0a31;
+
+      /* --- accents / ink --- */
+      --gold-1:    #ffcf6a;
+      --gold-2:    #e8a23d;
+      --ink:       #7a4a55;   /* dusty rose ink        */
+      --ink-soft:  #a9808a;   /* muted eyebrow / sub   */
+      --cream:     #fff3ea;
+
+      --ease-out:  cubic-bezier(.2,.7,.2,1);
+    }
+
+    *{ box-sizing:border-box; margin:0; padding:0; }
+    html, body{ height:100%; }
+
+    body{
+      background:#12060c;                 /* seam colour under everything */
+      overflow:hidden;
+      -webkit-font-smoothing:antialiased;
+      text-rendering:optimizeLegibility;
+      cursor:auto;
+    }
+
+    .scene{ position:fixed; inset:0; overflow:hidden; }
+
+    .sr-only{
+      position:absolute; width:1px; height:1px; padding:0; margin:-1px;
+      overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;
+    }
+
+    /* ============================================================
+       THE TREE CANVAS (Act 4) — z0, transparent until it plays
+       ============================================================ */
+    .tree{
+      position:absolute; inset:0;
+      width:100%; height:100%;
+      display:block;
+      z-index:1;
+    }
+
+    /* ============================================================
+       ACT 1 — THE INVITATION
+       ============================================================ */
+    .hero{
+      position:absolute; inset:0;
+      z-index:3;
+      overflow:hidden;
+    }
+    /* the warm field the heart sits on */
+    .hero__bg{
+      position:absolute; inset:0;
+      background:
+        radial-gradient(120% 88% at 50% 24%, #fff8f1 0%, var(--paper-0) 38%, var(--paper-1) 74%, var(--paper-2) 100%);
+    }
+    .hero__bg::after{               /* a soft warm pool of light behind the heart */
+      content:""; position:absolute; left:50%; top:44%;
+      width:min(78vw,720px); aspect-ratio:1; transform:translate(-50%,-50%);
+      background:radial-gradient(circle, rgba(255,190,150,.55), rgba(255,150,170,.16) 46%, transparent 70%);
+      filter:blur(6px);
+    }
+
+    /* drifting light motes (JS fills this with a few spans) */
+    .hero__motes{ position:absolute; inset:0; pointer-events:none; }
+    .mote{
+      position:absolute; border-radius:50%;
+      background:radial-gradient(circle, rgba(255,236,214,.9), rgba(255,206,180,.15) 55%, transparent 72%);
+      will-change:transform, opacity;
+    }
+
+    .hero__eyebrow{
+      position:absolute; top:13%; left:0; right:0;
+      text-align:center;
+      font-family:"Cormorant Garamond", Georgia, serif;
+      font-style:italic; font-weight:600;
+      font-size:clamp(15px, 3.6vw, 26px);
+      letter-spacing:.06em;
+      color:#a85069;
+      text-shadow:0 1px 10px rgba(255,248,241,.9);
+      opacity:0;                          /* GSAP reveals */
+    }
+
+    /* ---- the target heart (GSAP animates .target on the hit → fall → burst) ---- */
+    .targetWrap{
+      position:absolute; top:33%; left:0; right:0;
+      display:flex; justify-content:center;
+      transform:translateY(-50%);         /* centre at 33% — wrap is NOT animated */
+      pointer-events:none;
+    }
+    .target{
+      position:relative;
+      width:clamp(120px, 27vw, 208px);
+      aspect-ratio:100/92;
+      will-change:transform;
+      transform-origin:50% 60%;
+    }
+    .target__heart{ position:absolute; inset:0; display:block; }
+
+    /* radial bloom behind the heart — swells on the beat */
+    .heart__glow{
+      position:absolute; left:50%; top:52%;
+      width:230%; aspect-ratio:1; transform:translate(-50%,-50%) scale(1);
+      border-radius:50%;
+      background:radial-gradient(circle, rgba(255,120,150,.55), rgba(255,90,130,.18) 42%, transparent 68%);
+      filter:blur(4px);
+      pointer-events:none;
+      will-change:transform, opacity;
+    }
+    .heart__svg{
+      width:100%; height:100%; display:block;
+      transform-origin:50% 60%;           /* the beat scales THIS, not the wrapper */
+      filter:
+        drop-shadow(0 10px 22px rgba(168,15,64,.34))
+        drop-shadow(0 3px 6px rgba(120,10,48,.30));
+      will-change:transform;
+    }
+
+    /* ---- the bow + arrow rig ---- */
+    .archery{
+      position:absolute; top:0; left:0;    /* JS sets left/top so the grip anchors */
+      width:clamp(100px, 18vw, 168px);     /* smaller, daintier bow — delicate against the heart */
+      cursor:grab;
+      -webkit-tap-highlight-color:transparent;
+      touch-action:none;                   /* we own the drag gesture */
+      will-change:transform;
+    }
+    .archery:active{ cursor:grabbing; }
+    .archery:focus-visible{ outline:none; }
+    .archery:focus-visible .bow{ filter:drop-shadow(0 0 0 3px rgba(255,255,255,.85)) drop-shadow(0 10px 18px rgba(120,50,20,.4)); }
+    .bow{
+      display:block; width:100%; height:auto;
+      filter:drop-shadow(0 12px 18px rgba(90,40,15,.3));
+      overflow:visible;
+    }
+
+    /* the aim line rides inside the rig, so it points straight at the heart */
+    .aim{
+      position:absolute; left:50%; bottom:32%;
+      width:2px; height:190%; margin-left:-1px;
+      transform-origin:bottom center;
+      background:linear-gradient(0deg, rgba(255,214,150,.6) 0%, rgba(255,150,170,.22) 52%, transparent 78%);
+      opacity:0; pointer-events:none;
+    }
+
+    /* the arrow overlaps the bow at the nock and flies to the heart */
+    .arrow{
+      position:absolute; left:0; right:0; margin-inline:auto;
+      bottom:36%;                          /* JS re-anchors the tail to the nock */
+      width:17.5%; height:auto;
+      overflow:visible;
+      will-change:transform;
+      filter:drop-shadow(0 5px 7px rgba(90,40,15,.36));
+    }
+    .arrow__wings{ transform-box:fill-box; transform-origin:50% 90%; }
+    .arrow__wings .wingL,
+    .arrow__wings .wingR{ transform-box:fill-box; }
+    .wingL{ transform-origin:88% 60%; animation:flapL 2.6s ease-in-out infinite; }
+    .wingR{ transform-origin:12% 60%; animation:flapR 2.6s ease-in-out infinite; }
+    @keyframes flapL{ 0%,100%{ transform:rotate(0deg); } 50%{ transform:rotate(-11deg); } }
+    @keyframes flapR{ 0%,100%{ transform:rotate(0deg); } 50%{ transform:rotate(11deg); } }
+
+    /* ---- the draw / release hint ---- */
+    .hero__hint{
+      position:absolute; bottom:8.5%; left:0; right:0;
+      text-align:center;
+      font-family:"Cormorant Garamond", Georgia, serif;
+      font-weight:600; font-style:italic;
+      font-size:clamp(13px, 3.1vw, 19px);
+      letter-spacing:.16em; text-transform:uppercase;
+      color:#b06a7c;
+      opacity:0;                          /* GSAP reveals */
+    }
+    .hero__ring{ display:none; }
+
+    /* ============================================================
+       ACT 2 — THE FLOOD (the burst circle)
+       ============================================================ */
+    .flood{
+      position:absolute; left:50%; top:50%;
+      width:140px; height:140px; margin:-70px 0 0 -70px;
+      border-radius:50%;
+      background:radial-gradient(circle at 40% 34%, var(--rose-lift), var(--rose) 46%, var(--rose-deep) 100%);
+      z-index:5;
+      opacity:0; transform:scale(.001);
+      will-change:transform, opacity;
+      pointer-events:none;
+    }
+
+    /* ============================================================
+       ACT 3 — THE WISH FIELD (rose world + kinetic type)
+       ============================================================ */
+    .field{
+      position:absolute; inset:0;
+      z-index:4;                          /* below the flood; revealed once it covers */
+      opacity:0;
+      pointer-events:none;
+      overflow:hidden;
+      background:
+        radial-gradient(120% 100% at 50% 8%, #d5265f 0%, var(--rose) 42%, var(--rose-deep) 78%, var(--wine) 100%);
+      color:#fff;
+    }
+    .blob{
+      position:absolute; border-radius:50%;
+      filter:blur(46px); opacity:0;
+      mix-blend-mode:screen;
+      will-change:transform, opacity;
+    }
+    .blob--1{ width:58vmax; height:58vmax; left:-18vmax; top:-16vmax;
+      background:radial-gradient(circle, rgba(255,130,160,.9), transparent 62%); }
+    .blob--2{ width:46vmax; height:46vmax; right:-14vmax; top:22vmax;
+      background:radial-gradient(circle, rgba(255,90,120,.75), transparent 64%); }
+    .blob--3{ width:52vmax; height:52vmax; left:24vmax; bottom:-22vmax;
+      background:radial-gradient(circle, rgba(180,20,70,.8), transparent 66%); }
+
+    /* faint grid — a hair of parallax gives the flood depth, not flatness */
+    .fgrid{
+      position:absolute; inset:-6%;
+      background-image:
+        linear-gradient(rgba(255,255,255,.05) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,.05) 1px, transparent 1px);
+      background-size:clamp(38px,7vw,74px) clamp(38px,7vw,74px);
+      will-change:transform;
+    }
+    .fvignette{
+      position:absolute; inset:0;
+      background:radial-gradient(128% 96% at 50% 44%, transparent 50%, rgba(70,6,28,.5) 100%);
+    }
+
+    /* the camera — everything on the flood rides a slow continuous push */
+    .camera{
+      position:absolute; inset:0;
+      display:flex; flex-direction:column; justify-content:center; align-items:center;
+      gap:clamp(4px,1.2vh,12px);
+      padding:0 6vw; text-align:center;
+      will-change:transform;
+    }
+    .kEyebrow{
+      font-family:"Cormorant Garamond", Georgia, serif;
+      font-style:italic; font-weight:500;
+      font-size:clamp(15px, 3.6vw, 27px);
+      letter-spacing:.08em;
+      color:#ffd7c8;
+      opacity:0; transform:translateY(10px);
+      margin-bottom:clamp(2px,1vh,10px);
+    }
+
+    .headline{ font-family:"Fraunces", Georgia, serif; line-height:.92; }
+    .hl__line{ display:block; }
+    .mask{
+      display:inline-block; overflow:hidden;
+      padding:.14em .06em;
+      margin:-.14em -.06em;
+    }
+    .hl__word{
+      display:inline-block;
+      font-weight:900;
+      font-size:clamp(52px, 15vw, 168px);
+      letter-spacing:-.02em;
+      color:#fff6f1;
+      text-shadow:0 6px 34px rgba(60,4,24,.34), 0 2px 3px rgba(90,8,36,.42);
+    }
+    .hl__ch{ display:inline-block; will-change:transform; }
+
+    /* gold hand-drawn underline under the second word */
+    .uline{
+      width:clamp(150px, 40vw, 380px); height:auto;
+      margin-top:clamp(4px,1.4vh,14px);
+      color:var(--gold-1);
+      filter:drop-shadow(0 2px 8px rgba(255,180,90,.5));
+    }
+    .kSub{
+      margin-top:clamp(12px,2.4vh,26px);
+      font-family:"Cormorant Garamond", Georgia, serif;
+      font-weight:500; font-style:italic;
+      font-size:clamp(14px, 3.4vw, 24px);
+      letter-spacing:.05em;
+      color:#ffdfd2;
+      opacity:0; transform:translateY(10px);
+    }
+
+    /* cinema bars — closed = black, they open as the wish lands */
+    .bar{
+      position:absolute; left:0; right:0; height:16vh;
+      background:#12040b; z-index:3; will-change:transform; pointer-events:none;
+    }
+    .bar--top{ top:0; }
+    .bar--bot{ bottom:0; }
+
+    /* ============================================================
+       THE HANDOFF BLOOM (rose wish → dawn of the tree)
+       ============================================================ */
+    .bloom{
+      position:absolute; left:50%; top:50%;
+      width:60px; height:60px; margin:-30px 0 0 -30px;
+      border-radius:50%;
+      background:radial-gradient(circle, #fff 0%, #fff2d6 30%, rgba(255,214,150,.85) 55%, rgba(255,190,150,0) 74%);
+      z-index:8; opacity:0; transform:scale(.001);
+      will-change:transform, opacity; pointer-events:none;
+    }
+
+    /* ============================================================
+       ACT 4 — THE HAND-LETTERED WISH (over the tree)
+       ============================================================ */
+    .wish{
+      position:absolute;
+      left:5.5%; bottom:10%;
+      max-width:46%;
+      z-index:6;
+      pointer-events:none;
+      color:var(--ink);
+      visibility:hidden;
+    }
+    .wish.is-in{ visibility:visible; }
+    .wish::before{
+      content:""; position:absolute; inset:-18% -24% -24% -16%;
+      background:radial-gradient(84% 98% at 34% 52%, rgba(255,250,243,.94), rgba(255,250,243,.6) 48%, rgba(255,250,243,0) 80%);
+      z-index:-1; opacity:0; transition:opacity 1s ease;
+    }
+    .wish.is-in::before{ opacity:1; }
+    .wish__eyebrow{
+      font-family:"Cormorant Garamond", Georgia, serif;
+      font-style:italic; font-weight:600;
+      font-size:clamp(13px, 3.2vw, 24px);
+      letter-spacing:.05em; color:#9c4f63;
+      text-shadow:0 1px 2px #fff8f1, 0 0 8px rgba(255,248,241,.95);
+    }
+    .wish__heroWrap{ position:relative; display:inline-block; }
+    .wish__heroWrap::before{
+      content:""; position:absolute; left:-12%; right:-12%; top:-26%; bottom:-22%;
+      background:radial-gradient(60% 70% at 46% 52%, rgba(255,214,168,.5), rgba(255,150,150,.2) 52%, transparent 74%);
+      filter:blur(14px); z-index:-1; opacity:0; pointer-events:none;
+    }
+    .wish__heroWrap::after{
+      content:"\2726";
+      position:absolute; right:-1%; top:-14%;
+      font-size:clamp(15px, 3.6vw, 32px);
+      color:#ffe1a0; text-shadow:0 0 12px rgba(255,205,120,.95);
+      opacity:0; pointer-events:none;
+    }
+    .wish__hero{
+      font-family:"Great Vibes", cursive; font-weight:400;
+      font-size:clamp(40px, 9.6vw, 86px);
+      line-height:.98; margin:-.02em 0 .06em;
+      background:linear-gradient(180deg, #e85a83 0%, #c41f52 50%, #9c0f42 100%);
+      -webkit-background-clip:text; background-clip:text; color:transparent;
+      filter:
+        drop-shadow(0 1px 1px rgba(255,252,248,.98))
+        drop-shadow(0 2px 6px rgba(130,18,55,.45));
+      clip-path:inset(0 100% -28% -10%);
+      transform-origin:8% 60%;
+    }
+    .wish__rule{
+      display:block; width:clamp(46px, 13vw, 110px); height:2px;
+      margin:.12em 0 .48em;
+      background:linear-gradient(90deg, var(--gold-2), rgba(232,162,61,0));
+      box-shadow:0 0 8px rgba(255,247,240,.9);
+      transform-origin:left center;
+    }
+    .wish__sub{
+      font-family:"Cormorant Garamond", Georgia, serif;
+      font-weight:600; font-size:clamp(12px, 2.9vw, 20px);
+      letter-spacing:.03em; color:#6e3f4a;
+      text-shadow:0 1px 2px #fff8f1, 0 0 8px rgba(255,248,241,.98);
+    }
+    .wish__eyebrow, .wish__rule, .wish__sub{
+      opacity:0; transform:translateY(12px); filter:blur(5px);
+      transition:opacity .8s ease, transform .9s var(--ease-out), filter .8s ease;
+    }
+    .wish__rule{ transform:translateY(12px) scaleX(.3); }
+    .wish.is-in .wish__eyebrow,
+    .wish.is-in .wish__sub{ opacity:1; transform:translateY(0); filter:blur(0); }
+    .wish.is-in .wish__rule{ opacity:1; transform:translateY(0) scaleX(1); }
+    .wish.is-in .wish__rule{ transition-delay:1.35s; }
+    .wish.is-in .wish__sub{  transition-delay:1.55s; }
+    .wish.is-in .wish__hero{
+      animation:write 1.2s cubic-bezier(.62,.04,.24,1) .35s forwards,
+                wishBreath 4s ease-in-out 1.9s infinite;
+    }
+    @keyframes wishBreath{ 0%,100%{ transform:scale(1); } 50%{ transform:scale(1.02); } }
+    .wish.is-in .wish__heroWrap::before{ animation:hlin .8s ease .3s forwards, hlpulse 3.4s ease-in-out 1.7s infinite; }
+    .wish.is-in .wish__heroWrap::after{ animation:twk 2.6s ease-in-out 1.6s infinite; }
+    @keyframes write{ from{ clip-path:inset(0 100% -28% -10%); } to{ clip-path:inset(0 -10% -28% -10%); } }
+    @keyframes sheen{ 0%,18%{ background-position:0% 50%; } 60%,100%{ background-position:100% 50%; } }
+    @keyframes hlin{ from{ opacity:0; transform:scale(.86); } to{ opacity:.92; transform:scale(1); } }
+    @keyframes hlpulse{ 0%,100%{ opacity:.72; } 50%{ opacity:1; } }
+    @keyframes twk{ 0%,100%{ opacity:0; transform:scale(.5) rotate(-12deg); } 45%{ opacity:1; transform:scale(1.05) rotate(16deg); } }
+
+    /* ============================================================
+       REPLAY
+       ============================================================ */
+    .replay{
+      position:absolute; right:20px; bottom:18px; z-index:7;
+      display:inline-flex; align-items:center; gap:7px;
+      padding:9px 15px 9px 12px; border-radius:999px;
+      font:600 12.5px/1 "Cormorant Garamond", Georgia, serif; letter-spacing:.12em; text-transform:uppercase;
+      color:#8a4a5a; background:rgba(255,248,242,.72);
+      border:1px solid rgba(150,60,80,.18);
+      box-shadow:0 6px 20px -8px rgba(120,20,50,.4);
+      backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px);
+      cursor:pointer; opacity:0; transform:translateY(8px);
+      transition:opacity .5s ease, transform .5s var(--ease-out), background .3s ease;
+    }
+    .replay.is-shown{ opacity:1; transform:translateY(0); }
+    .replay:hover{ background:rgba(255,252,248,.92); }
+    .replay svg{ opacity:.8; }
+
+    /* ============================================================
+       THE LENS — grain + vignette over every act
+       ============================================================ */
+    .grade{ position:absolute; inset:0; z-index:9; pointer-events:none; }
+    .grade__vignette{
+      position:absolute; inset:0;
+      background:radial-gradient(125% 95% at 50% 42%, transparent 54%, rgba(60,18,30,.14) 84%, rgba(40,12,22,.3) 100%);
+      mix-blend-mode:multiply;
+    }
+    /* Inline SVG fractal noise fallback replacing missing ./textures/grain.png */
+    .grade__grain{
+      position:absolute; inset:0;
+      background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)' opacity='0.5'/%3E%3C/svg%3E");
+      background-repeat:repeat;
+      background-size:200px 200px;
+      opacity:.055;
+      mix-blend-mode:overlay;
+    }
+
+    /* ============================================================
+       REDUCED MOTION — skip the film, hand over the finished tree
+       ============================================================ */
+    @media (prefers-reduced-motion: reduce){
+      .hero, .flood, .field, .bloom, .hero__ring{ display:none !important; }
+      .wish__eyebrow, .wish__rule, .wish__sub{ opacity:1; transform:none; filter:none; transition:none; }
+      .wish__hero{ clip-path:none; filter:drop-shadow(0 0 5px rgba(255,252,248,.98)) drop-shadow(0 2px 4px rgba(130,18,55,.5)) drop-shadow(0 4px 14px rgba(150,28,70,.32)); }
+      .wish.is-in .wish__hero{ animation:none; }
+      .wish.is-in .wish__heroWrap::before{ animation:none; opacity:.9; }
+      .wish.is-in .wish__heroWrap::after{ animation:none; opacity:0; }
+    }
+
+    /* ============================================================
+       NEW — SCROLL PAGE (music + 12 photos), unlocked after the tree finishes
+       ============================================================ */
+    :root{ --hearts:url("data:image/jpeg;base64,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"); }
+    html.can-scroll, html.can-scroll body{ height:auto; overflow-y:auto; overflow-x:hidden; }
+    .after{ display:none; position:relative; z-index:20; pointer-events:none; }
+    html.can-scroll .after{ display:block; }
+    .after__spacer{ height:100vh; height:100svh; pointer-events:none; }
+    .after > section, .after > footer, .lb{ pointer-events:auto; }
+
+    .scrollHint{
+      position:absolute; left:50%; bottom:18px; z-index:7; transform:translate(-50%,8px);
+      display:inline-flex; flex-direction:column; align-items:center; gap:2px;
+      padding:8px 16px 6px; border-radius:999px;
+      font:600 12px/1 "Cormorant Garamond", Georgia, serif; letter-spacing:.14em; text-transform:uppercase;
+      color:#8a4a5a; background:rgba(255,248,242,.72);
+      border:1px solid rgba(150,60,80,.18);
+      box-shadow:0 6px 20px -8px rgba(120,20,50,.4);
+      backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px);
+      cursor:pointer; opacity:0; transition:opacity .5s ease, transform .5s var(--ease-out);
+    }
+    .scrollHint.is-shown{ opacity:1; transform:translate(-50%,0); }
+    .scrollHint svg{ animation:nudge 1.6s ease-in-out infinite; }
+    @keyframes nudge{ 0%,100%{ transform:translateY(-1px); } 50%{ transform:translateY(4px); } }
+
+    .sec{ position:relative; padding:clamp(56px,9vw,110px) clamp(16px,4vw,48px); color:var(--ink); }
+    .sec__head{ text-align:center; max-width:640px; margin:0 auto clamp(28px,5vw,54px); }
+    .sec__eyebrow{
+      font:italic 600 clamp(14px,3.4vw,19px)/1.2 "Cormorant Garamond", Georgia, serif;
+      letter-spacing:.14em; text-transform:uppercase; color:#a85069;
+    }
+    .sec__title{
+      font:400 clamp(40px,10vw,78px)/1.05 "Great Vibes", cursive; color:var(--rose-deep);
+      margin:6px 0 8px; text-shadow:0 2px 14px rgba(255,248,241,.9);
+    }
+    .sec__sub{ font:italic 500 clamp(15px,3.6vw,20px)/1.4 "Cormorant Garamond", Georgia, serif; color:var(--ink); }
+
+    /* ---------- BIRTHDAY NOTE (from the brother) ---------- */
+    .note{
+      background:linear-gradient(180deg, rgba(249,226,210,0) 0, #f9e2d2 160px, #f6d8c8 100%);
+      padding-top:clamp(120px,16vw,200px);
+      padding-bottom:clamp(40px,7vw,80px);
+    }
+    .note__card{
+      position:relative; max-width:680px; margin:0 auto;
+      padding:clamp(28px,6vw,52px) clamp(22px,5.5vw,52px) clamp(24px,5vw,40px);
+      border-radius:30px; text-align:center;
+      background:linear-gradient(160deg, rgba(255,250,245,.9), rgba(255,240,230,.78));
+      border:1px solid rgba(168,15,67,.14);
+      box-shadow:0 22px 46px -24px rgba(110,10,49,.55), inset 0 0 0 7px rgba(255,248,242,.55), inset 0 0 0 8px rgba(168,15,67,.08);
+      backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px);
+      opacity:0; transform:translateY(26px); transition:opacity .9s ease, transform .9s var(--ease-out);
+    }
+    .note__card.in{ opacity:1; transform:none; }
+    .note__card::before, .note__card::after{
+      position:absolute; font-size:clamp(18px,4vw,26px); opacity:.85; pointer-events:none;
+    }
+    .note__card::before{ content:"\2726"; left:clamp(14px,3vw,26px); top:clamp(10px,2.4vw,20px); color:var(--gold-2); text-shadow:0 0 10px rgba(255,205,120,.8); }
+    .note__card::after{ content:"\2665"; right:clamp(14px,3vw,26px); bottom:clamp(10px,2.4vw,20px); color:var(--rose-lift); }
+    .note__greet{
+      font:400 clamp(30px,7.4vw,52px)/1.15 "Great Vibes", cursive; color:var(--rose-deep);
+      margin-bottom:.45em; text-shadow:0 2px 14px rgba(255,248,241,.9);
+    }
+    .note__rule{
+      display:block; width:clamp(60px,16vw,120px); height:2px; margin:0 auto clamp(16px,3vw,26px);
+      background:linear-gradient(90deg, rgba(232,162,61,0), var(--gold-2), rgba(232,162,61,0));
+    }
+    .note__text{
+      font:italic 500 clamp(17px,4vw,21px)/1.75 "Cormorant Garamond", Georgia, serif;
+      letter-spacing:.02em; color:var(--ink);
+    }
+    .note__text p + p{ margin-top:1em; }
+    .note__sign{
+      margin-top:clamp(18px,3.5vw,30px);
+      font:400 clamp(30px,7vw,46px)/1.2 "Great Vibes", cursive; color:var(--rose-deep);
+      text-shadow:0 2px 14px rgba(255,248,241,.9);
+    }
+    #note + .music{
+      background:linear-gradient(180deg, #f6d8c8 0, #f3cdbd 100%);
+      padding-top:clamp(40px,7vw,80px);
+    }
+    @media (prefers-reduced-motion: reduce){ .note__card{ opacity:1; transform:none; transition:none; } }
+
+    /* ---------- MUSIC ---------- */
+    .music{
+      background:linear-gradient(180deg, rgba(249,226,210,0) 0, #f9e2d2 160px, #f3cdbd 100%);
+      padding-top:clamp(120px,16vw,200px);
+    }
+    .tracks{ display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:clamp(16px,3vw,28px); max-width:1040px; margin:0 auto; }
+    .track{
+      position:relative; padding:22px 20px 18px; border-radius:26px; text-align:center;
+      background:rgba(255,248,242,.78); border:1px solid rgba(168,15,67,.14);
+      box-shadow:0 18px 40px -22px rgba(110,10,49,.55);
+      backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px);
+    }
+    .disc{
+      width:min(150px,46vw); aspect-ratio:1; margin:0 auto 14px; border-radius:50%;
+      background:
+        radial-gradient(circle, #fff3ea 0 4%, transparent 4.5%),
+        radial-gradient(circle, var(--rose) 0 22%, #2a0d16 22.5% 25%, transparent 25.5%),
+        repeating-radial-gradient(circle, #3a1220 0 2px, #26091380 2px 4px),
+        #2a0d16;
+      box-shadow:0 12px 26px -10px rgba(60,10,30,.7), inset 0 0 0 3px rgba(255,255,255,.06);
+      display:grid; place-items:center; color:#fff3ea; font-size:22px;
+    }
+    .disc span{ transform:translateY(-1px); text-shadow:0 1px 4px rgba(0,0,0,.4); }
+    .track.is-playing .disc{ animation:spin 5s linear infinite; }
+    @keyframes spin{ to{ transform:rotate(360deg); } }
+    .track__title{ font:700 clamp(18px,4.4vw,22px)/1.2 "Fraunces", Georgia, serif; color:var(--wine); }
+    .track__artist{ font:italic 500 16px/1.3 "Cormorant Garamond", Georgia, serif; color:var(--ink-soft); margin-top:2px; min-height:1.3em; }
+    .track__row{ display:flex; align-items:center; justify-content:center; gap:12px; margin:14px 0 10px; }
+    .btn-play{
+      width:58px; height:58px; border-radius:50%; border:0; cursor:pointer; color:#fff;
+      background:linear-gradient(145deg,var(--rose-lift),var(--rose-deep));
+      box-shadow:0 10px 22px -8px rgba(168,15,67,.8);
+      display:grid; place-items:center; transition:transform .2s var(--ease-out), box-shadow .2s;
+      -webkit-tap-highlight-color:transparent;
+    }
+    .btn-play:hover{ transform:scale(1.06); }
+    .btn-play:active{ transform:scale(.96); }
+    .btn-play svg{ width:24px; height:24px; fill:currentColor; }
+    .btn-play .i-pause{ display:none; }
+    .track.is-playing .btn-play .i-play{ display:none; }
+    .track.is-playing .btn-play .i-pause{ display:block; }
+    .seek{ width:100%; accent-color:var(--rose); cursor:pointer; height:18px; }
+    .times{ display:flex; justify-content:space-between; font:600 13px/1 "Cormorant Garamond", Georgia, serif; color:var(--ink-soft); letter-spacing:.05em; }
+    .track__note{ min-height:1.2em; margin-top:8px; font:italic 500 14px/1.3 "Cormorant Garamond", Georgia, serif; color:#a85069; }
+    .linkbtn{
+      margin-top:6px; background:none; border:0; cursor:pointer; text-decoration:underline;
+      font:600 12px/1 "Cormorant Garamond", Georgia, serif; letter-spacing:.1em; text-transform:uppercase; color:#a85069;
+    }
+
+    /* ---------- PHOTOS ---------- */
+    .photos{
+      background-color:#ede3d8;
+      background-image:var(--hearts);
+      background-size:clamp(340px,52vw,560px) auto;
+      background-repeat:repeat;
+      background-position:center top;
+      box-shadow:0 -30px 50px -30px rgba(110,10,49,.35);
+    }
+    .grid{ display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr)); gap:clamp(18px,3vw,30px); max-width:1100px; margin:0 auto; }
+    .ph{ opacity:0; transform:translateY(26px); transition:opacity .7s ease, transform .7s var(--ease-out); }
+    .ph.in{ opacity:1; transform:none; }
+    .ph__card{
+      background:#fffaf5; padding:10px 10px 14px; border-radius:6px;
+      box-shadow:0 14px 28px -14px rgba(90,30,40,.55), 0 2px 5px rgba(90,30,40,.12);
+      transform:rotate(var(--rot,0deg)); transition:transform .35s var(--ease-out), box-shadow .35s;
+    }
+    .ph:nth-child(4n+1) .ph__card{ --rot:-2deg; }
+    .ph:nth-child(4n+2) .ph__card{ --rot:1.6deg; }
+    .ph:nth-child(4n+3) .ph__card{ --rot:-1deg; }
+    .ph:nth-child(4n+4) .ph__card{ --rot:2.2deg; }
+    .ph__card:hover{ transform:rotate(0) translateY(-4px) scale(1.02); box-shadow:0 22px 34px -14px rgba(90,30,40,.6); }
+    .ph__frame{
+      position:relative; display:block; width:100%; aspect-ratio:4/5; border:0; padding:0; cursor:pointer;
+      background:linear-gradient(145deg,#f8e3d6,#f2c9b8); overflow:hidden; border-radius:3px;
+    }
+    .ph__frame img{ position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:block; }
+    .ph__empty{
+      position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; padding:10px;
+      color:#a85069; font:italic 600 15px/1.25 "Cormorant Garamond", Georgia, serif; text-align:center;
+    }
+    .ph__empty svg{ width:34px; height:34px; fill:var(--rose-lift); opacity:.85; }
+    .ph__cap{ margin-top:10px; text-align:center; font:italic 600 clamp(15px,3.6vw,18px)/1.3 "Cormorant Garamond", Georgia, serif; color:var(--ink); padding:0 4px; }
+
+    .foot{ text-align:center; padding:34px 16px 60px; background:#ede3d8; color:#a85069; font:italic 600 18px/1.4 "Cormorant Garamond", Georgia, serif; }
+    .foot b{ font:400 34px/1 "Great Vibes", cursive; color:var(--rose-deep); display:block; margin-bottom:4px; font-weight:400; }
+    .foot button{ margin-top:14px; }
+
+    /* ---------- LIGHTBOX ---------- */
+    .lb{ position:fixed; inset:0; z-index:60; display:none; align-items:center; justify-content:center; flex-direction:column; gap:12px;
+      background:rgba(30,8,16,.88); padding:20px; }
+    .lb.open{ display:flex; }
+    .lb img{ max-width:min(94vw,900px); max-height:76vh; border-radius:6px; box-shadow:0 20px 60px rgba(0,0,0,.5); background:#fffaf5; padding:8px; }
+    .lb p{ color:#fff3ea; font:italic 600 20px/1.3 "Cormorant Garamond", Georgia, serif; text-align:center; max-width:90vw; }
+    .lb button{
+      position:absolute; border:0; cursor:pointer; color:#fff3ea; background:rgba(255,255,255,.14);
+      width:46px; height:46px; border-radius:50%; font-size:22px; display:grid; place-items:center;
+    }
+    .lb .x{ top:16px; right:16px; } .lb .pv{ left:12px; top:50%; } .lb .nx{ right:12px; top:50%; }
+    .sr-file{ position:absolute; width:1px; height:1px; opacity:0; pointer-events:none; }
+
+    @media (prefers-reduced-motion: reduce){
+      .ph{ opacity:1; transform:none; transition:none; }
+      .scrollHint svg, .track.is-playing .disc{ animation:none; }
+    }
+  </style>
+</head>
+<body>
+  <main class="scene">
+
+    <canvas id="tree" class="tree" aria-label="A blossom tree grows and blooms into a heart made of petals" role="img"></canvas>
+
+    <section class="hero" id="hero" aria-label="Draw the bow to open your card">
+      <div class="hero__bg" aria-hidden="true"></div>
+      <div class="hero__motes" id="motes" aria-hidden="true"></div>
+
+      <p class="hero__eyebrow" id="eyebrow">a little something, for my sister</p>
+
+      <div class="targetWrap" aria-hidden="true">
+        <div class="target" id="target">
+          <span class="heart__glow" aria-hidden="true"></span>
+          <span class="target__heart" id="targetHeart">
+            <svg class="heart__svg" viewBox="0 0 100 92" aria-hidden="true">
+              <defs>
+                <radialGradient id="hg" cx="38%" cy="30%" r="80%">
+                  <stop offset="0%"  stop-color="#ffd9e4" />
+                  <stop offset="42%" stop-color="#ff6f97" />
+                  <stop offset="82%" stop-color="#d81e57" />
+                  <stop offset="100%" stop-color="#9d0f3e" />
+                </radialGradient>
+                <linearGradient id="hsheen" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%"  stop-color="rgba(255,255,255,.85)" />
+                  <stop offset="34%" stop-color="rgba(255,255,255,0)" />
+                </linearGradient>
+              </defs>
+              <path d="M50 86.5C26 68 10.5 53.6 10.5 34.6 10.5 20.4 21 11 33.2 11c8.6 0 14.2 4.7 16.8 11.4C52.6 15.7 58.2 11 66.8 11 79 11 89.5 20.4 89.5 34.6 89.5 53.6 74 68 50 86.5Z" fill="url(#hg)" />
+              <path d="M50 86.5C26 68 10.5 53.6 10.5 34.6 10.5 20.4 21 11 33.2 11c8.6 0 14.2 4.7 16.8 11.4C52.6 15.7 58.2 11 66.8 11 79 11 89.5 20.4 89.5 34.6 89.5 53.6 74 68 50 86.5Z" fill="url(#hsheen)" opacity=".7" />
+              <ellipse cx="34" cy="30" rx="8.5" ry="5.4" fill="#fff" opacity=".72" style="mix-blend-mode:screen" />
+            </svg>
+          </span>
+        </div>
+      </div>
+
+      <div class="archery" id="archery" role="button" tabindex="0"
+           aria-label="Draw the bow and release to send the arrow to the heart">
+
+          <div class="aim" id="aim" aria-hidden="true"></div>
+
+          <svg class="bow" id="bow" viewBox="0 0 460 300" aria-hidden="true">
+            <defs>
+              <linearGradient id="limb" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0"   stop-color="#4a2a1a" />
+                <stop offset=".18" stop-color="#6b3f24" />
+                <stop offset=".5"  stop-color="#8a5127" />
+                <stop offset=".82" stop-color="#6b3f24" />
+                <stop offset="1"   stop-color="#4a2a1a" />
+              </linearGradient>
+              <linearGradient id="limbHi" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="rgba(255,214,160,.8)" />
+                <stop offset="1" stop-color="rgba(255,214,160,0)" />
+              </linearGradient>
+              <linearGradient id="grip" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0" stop-color="#2a1a10" />
+                <stop offset=".5" stop-color="#5a3822" />
+                <stop offset="1" stop-color="#2a1a10" />
+              </linearGradient>
+            </defs>
+            <path class="bow__limb" d="M34 96 C 118 168, 168 240, 230 252 C 292 240, 342 168, 426 96"
+                  fill="none" stroke="url(#limb)" stroke-width="13" stroke-linecap="round" />
+            <path class="bow__limbHi" d="M34 96 C 118 168, 168 240, 230 252 C 292 240, 342 168, 426 96"
+                  fill="none" stroke="url(#limbHi)" stroke-width="3" stroke-linecap="round" opacity=".7" />
+            <path d="M34 96 C 22 82, 26 70, 40 66" fill="none" stroke="url(#limb)" stroke-width="8" stroke-linecap="round" />
+            <path d="M426 96 C 438 82, 434 70, 420 66" fill="none" stroke="url(#limb)" stroke-width="8" stroke-linecap="round" />
+            <rect x="216" y="206" width="28" height="70" rx="9" fill="url(#grip)" />
+            <path d="M219 220h22 M219 236h22 M219 252h22" stroke="rgba(0,0,0,.35)" stroke-width="2" />
+            <line class="bow__str" id="strL" x1="40" y1="70" x2="230" y2="96" stroke="#9a8068" stroke-width="2.2" stroke-linecap="round" />
+            <line class="bow__str" id="strR" x1="420" y1="70" x2="230" y2="96" stroke="#9a8068" stroke-width="2.2" stroke-linecap="round" />
+            <circle class="bow__serving" id="serving" cx="230" cy="96" r="4.5" fill="#6f5137" />
+          </svg>
+
+          <svg class="arrow" id="arrow" viewBox="0 0 64 220" aria-hidden="true">
+            <defs>
+              <linearGradient id="shaft" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0" stop-color="#4a2c14" />
+                <stop offset=".5" stop-color="#8a5a2c" />
+                <stop offset="1" stop-color="#3e2410" />
+              </linearGradient>
+              <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#ffe38c" />
+                <stop offset=".45" stop-color="#f4a626" />
+                <stop offset="1" stop-color="#a85f0e" />
+              </linearGradient>
+              <linearGradient id="feath" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#ff7f9c" />
+                <stop offset=".5" stop-color="#e6396a" />
+                <stop offset="1" stop-color="#a8154a" />
+              </linearGradient>
+              <linearGradient id="wing" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#ffffff" />
+                <stop offset="1" stop-color="#ffe0c4" />
+              </linearGradient>
+            </defs>
+
+            <rect x="29.4" y="30" width="5.2" height="168" rx="2.6" fill="url(#shaft)" />
+
+            <g class="arrow__wings">
+              <path class="wingL" d="M31 30 C 10 16, 2 20, 4 34 C 12 30, 20 32, 31 40 Z" fill="url(#wing)" stroke="rgba(196,132,58,.72)" stroke-width="1.2"/>
+              <path class="wingR" d="M33 30 C 54 16, 62 20, 60 34 C 52 30, 44 32, 33 40 Z" fill="url(#wing)" stroke="rgba(196,132,58,.72)" stroke-width="1.2"/>
+            </g>
+
+            <path class="arrow__head" d="M32 12 C 30 7, 22 6.5, 21.5 13 C 21 18, 27 22, 32 27 C 37 22, 43 18, 42.5 13 C 42 6.5, 34 7, 32 12 Z" fill="url(#gold)" stroke="#a5701a" stroke-width=".8" />
+            <ellipse cx="27" cy="13" rx="2.6" ry="1.7" fill="#fff" opacity=".8" style="mix-blend-mode:screen" />
+
+            <g class="arrow__fletch">
+              <path d="M32 150 C 16 156, 10 178, 15 200 C 24 194, 30 184, 32 176 Z" fill="url(#feath)" />
+              <path d="M32 150 C 48 156, 54 178, 49 200 C 40 194, 34 184, 32 176 Z" fill="url(#feath)" opacity=".92" />
+              <path d="M28 160l4 3 M26 170l6 3 M25 180l7 3" stroke="rgba(130,12,48,.45)" stroke-width="1" />
+              <path d="M36 160l-4 3 M38 170l-6 3 M39 180l-7 3" stroke="rgba(130,12,48,.45)" stroke-width="1" />
+            </g>
+            <path d="M29 200 L32 205 L35 200" fill="none" stroke="#c9a25a" stroke-width="2" stroke-linecap="round"/>
+            <circle id="tip" cx="32" cy="9" r="0.6" fill="none" />
+          </svg>
+      </div>
+
+      <p class="hero__hint" id="hint">pull &amp; release</p>
+    </section>
+
+    <div class="flood" id="flood" aria-hidden="true"></div>
+
+    <div class="field" id="field" aria-hidden="true">
+      <div class="blob blob--1"></div>
+      <div class="blob blob--2"></div>
+      <div class="blob blob--3"></div>
+      <div class="fgrid" id="fgrid"></div>
+      <div class="fvignette"></div>
+
+      <div class="camera" id="camera">
+        <p class="kEyebrow" id="kEyebrow">make a wish&hellip;</p>
+        <h2 class="headline" id="headline">
+          <span class="hl__line"><span class="mask"><span class="hl__word" id="wLine1">Happy                   Birthday</span></span></span>
+          <span class="hl__line"><span class="mask"><span class="hl__word" id="wLine2">Mini</span></span></span>
+        </h2>
+        <svg class="uline" id="uline" viewBox="0 0 300 26" fill="none" aria-hidden="true">
+          <path class="uline__path" d="M8 16C56 7 132 4 178 6c30 1 78 5 114 12-40 3-108 4-176 3"
+                stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+        <p class="kSub" id="kSub">to the sweetest soul in the world</p>
+      </div>
+
+      <div class="bar bar--top" id="barTop"></div>
+      <div class="bar bar--bot" id="barBot"></div>
+    </div>
+
+    <div class="bloom" id="bloom" aria-hidden="true"></div>
+
+    <div class="wish" id="wish" aria-hidden="true">
+      <p class="wish__eyebrow" id="wEyebrow">and&hellip; forever &amp; always</p>
+      <div class="wish__heroWrap"><h1 class="wish__hero" id="wHero">Happy Birthday</h1></div>
+      <span class="wish__rule" id="wRule"></span>
+      <p class="wish__sub" id="wSub">here&rsquo;s to us and a love that blooms</p>
+    </div>
+
+    <button class="replay" id="replay" type="button" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true" width="15" height="15">
+        <path d="M12 5V2L7 6l5 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z" fill="currentColor" />
+      </svg>
+      Again
+    </button>
+
+    <button class="scrollHint" id="scrollHint" type="button" hidden aria-label="Scroll down for music and photos">
+      scroll
+      <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 16 5 9l1.4-1.4L12 13.2l5.6-5.6L19 9z" fill="currentColor"/></svg>
+    </button>
+
+    <div class="grade" aria-hidden="true">
+      <div class="grade__vignette"></div>
+      <div class="grade__grain"></div>
+    </div>
+  </main>
+
+  <!-- ============ NEW: SCROLL PAGE (appears after the tree finishes) ============ -->
+  <div class="after" id="after">
+    <div class="after__spacer" aria-hidden="true"></div>
+
+    <!-- BIRTHDAY NOTE -->
+    <section class="sec note" id="note" aria-label="A birthday note from your brother">
+      <div class="sec__head">
+        <p class="sec__eyebrow">from my heart to yours</p>
+        <h2 class="sec__title">For Mini</h2>
+      </div>
+      <article class="note__card" id="noteCard">
+        <h3 class="note__greet">Happy 16th Birthday, my sweet Mini! 🎂✨</h3>
+        <span class="note__rule" aria-hidden="true"></span>
+        <div class="note__text">
+          <p>Sixteen years of you, and the world has only grown softer and brighter for it. 🌸 I still remember you as my tiny little shadow, and now look at you: graceful, kind, glowing with a sweetness that is purely yours. 💖</p>
+          <p>Sixteen is such a golden, dreamy year, like a fresh page and a sunrise held in your hands. 🌅 May it fill your days with soft laughter, midnight dreams, endless sunsets and cake you never have to share. 🎈🍰 May every wish you whisper tonight find its way home to you. 🌙</p>
+          <p>I may tease you, I may annoy you, but know that I am always your safest place, your loudest cheerer and your forever friend. 🤍 Be proud of the beautiful soul you are, and never dim your sparkle for anyone.</p>
+          <p>Here's to your best year ever, my little star. May every road ahead be lined with flowers, and may you always remember how deeply you are loved. 🎉💫</p>
+        </div>
+        <p class="note__sign">Your Beloved Somu Dada😊</p>
+      </article>
+    </section>
+
+    <!-- MUSIC -->
+    <section class="sec music" id="music" aria-label="Music">
+      <div class="sec__head">
+        <p class="sec__eyebrow">press play</p>
+        <h2 class="sec__title">Our Songs</h2>
+        <p class="sec__sub">three little songs, just for you</p>
+      </div>
+      <div class="tracks" id="tracks"></div>
+    </section>
+
+    <!-- 12 PHOTOS -->
+    <section class="sec photos" id="photos" aria-label="Photos">
+      <div class="sec__head">
+        <p class="sec__eyebrow">twelve little moments</p>
+        <h2 class="sec__title">Our Memories</h2>
+        <p class="sec__sub">tap any photo to see it bigger</p>
+      </div>
+      <div class="grid" id="grid"></div>
+    </section>
+
+    <footer class="foot">
+      <b>Happy Birthday ♥</b>
+      forever &amp; always
+      <br /><button class="linkbtn" id="toTop" type="button">back to the top</button>
+    </footer>
+  </div>
+
+  <div class="lb" id="lb" role="dialog" aria-modal="true" aria-label="Photo viewer">
+    <button class="x" id="lbX" type="button" aria-label="Close">&times;</button>
+    <button class="pv" id="lbPv" type="button" aria-label="Previous">&#8249;</button>
+    <img id="lbImg" alt="" />
+    <p id="lbCap"></p>
+    <button class="nx" id="lbNx" type="button" aria-label="Next">&#8250;</button>
+  </div>
+
+  <!-- ====================== EDIT HERE ======================
+       MUSIC: put your song in `src`. Works with a file next to this page
+       (e.g. "song1.mp3") or a direct link (.mp3 .m4a .wav .ogg, Dropbox, Google Drive).
+       PHOTOS: put a link or file name in `src` (jpg, jpeg, png, webp, gif, or a web link).
+       `text` is the little line shown under each photo.
+       Anything left empty becomes a tap-to-choose slot from your phone/computer. -->
+  <script>
+    window.BIRTHDAY_CONFIG = {
+      music: [
+        { title: "Song One",   artist: "For Beloved Ones", src: "https://raw.githubusercontent.com/raysoumyadeep707/music-1/main/Achchi%20Lagti%20Ho%20(From%20Kuch%20Naa%20Kaho)%20Ringtone%20(DjPunjab.is).mp3" },
+        { title: "Song Two",   artist: "Iconic", src: "https://raw.githubusercontent.com/raysoumyadeep707/music-1/main/Dilruba%20Dilnasheen%20Song%20Download.mp3" },
+        { title: "Song Three", artist: "Elite", src: "https://raw.githubusercontent.com/raysoumyadeep707/music-1/main/Ke%20Tui%20Bol%20Bengali%20Ringtone.mp3" }
+      ],
+      photos: [
+        { src: "https://raw.githubusercontent.com/raysoumyadeep707/Pictures-With-Mini/main/IMG_20261103_121202.jpg.jpeg", text: "That one silly day" },
+        { src: "https://raw.githubusercontent.com/raysoumyadeep707/Pictures-With-Mini/main/IMG_20261103_111033.jpg.jpeg", text: "Laughing for no reason" },
+        { src: "https://raw.githubusercontent.com/raysoumyadeep707/Pictures-With-Mini/main/IMG_20261103_142026.jpg.jpeg", text: "My favourite smile" },
+        { src: "https://raw.githubusercontent.com/raysoumyadeep707/Pictures-With-Mini/main/IMG_20261031_150546.jpg.jpeg", text: "Little adventures" },
+        { src: "https://raw.githubusercontent.com/raysoumyadeep707/Pictures-With-Mini/main/IMG_20261211_012121.jpg.jpeg", text: "Sunshine and you" },
+        { src: "https://raw.githubusercontent.com/raysoumyadeep707/Pictures-With-Mini/main/IMG_20261104_124920.jpg.jpeg", text: "Coffee and chatter" },
+        { src: "https://raw.githubusercontent.com/raysoumyadeep707/Picture-With-Mini-New/main/IMG_20261103_104725.jpg.jpeg", text: "Dressed up and happy" },
+        { src: "https://raw.githubusercontent.com/raysoumyadeep707/Picture-With-Mini-New/main/IMG_20261102_121957.jpg.jpeg", text: "A quiet, perfect moment" },
+        { src: "https://raw.githubusercontent.com/raysoumyadeep707/Picture-With-Mini-New/main/IMG_20261031_150638.jpg.jpeg", text: "Pure fun" },
+        { src: "https://raw.githubusercontent.com/raysoumyadeep707/Picture-With-Mini-New/main/IMG_20260627_121604.jpg.jpeg", text: "Together, always" },
+        { src: "https://raw.githubusercontent.com/raysoumyadeep707/Picture-With-Mini-New/main/IMG_20261101_160741.jpg.jpeg", text: "Sweet memories" },
+        { src: "https://raw.githubusercontent.com/raysoumyadeep707/Picture-With-Mini-New/main/IMG_20261031_155022.jpg.jpeg", text: "Here's to many more" }
+      ]
+    };
+  </script>
+
+  <p class="sr-only">Happy Birthday. Here&rsquo;s to a wonderful year ahead.</p>
+
+  <!-- Inline Script (from birthday.js) -->
+  <script>
+    const gsap = window.gsap;
+
+    gsap.registerPlugin({
+      name: 'drawn',
+      init(target, value) {
+        const len = target.getTotalLength();
+        target.style.strokeDasharray = len;
+        this.target = target;
+        this.len = len;
+        this.value = value;
+      },
+      render(ratio, data) {
+        data.target.style.strokeDashoffset = data.len * (1 - data.value * ratio);
+      },
+    });
+
+    const $ = (id) => document.getElementById(id);
+
+    const canvas = $('tree');
+    const ctx = canvas.getContext('2d');
+    const wishEl = $('wish');
+
+    const hero = $('hero');
+    const eyebrow = $('eyebrow');
+    const hint = $('hint');
+    const motes = $('motes');
+    const target = $('target');
+    const targetHeart = $('targetHeart');
+    const heartGlow = target.querySelector('.heart__glow');
+    const aim = $('aim');
+
+    const archery = $('archery');
+    const bow = $('bow');
+    const arrow = $('arrow');
+    const strL = $('strL');
+    const strR = $('strR');
+    const serving = $('serving');
+
+    const flood = $('flood');
+    const field = $('field');
+    const camera = $('camera');
+    const fgrid = $('fgrid');
+    const kEyebrow = $('kEyebrow');
+    const kSub = $('kSub');
+    const barTop = $('barTop');
+    const barBot = $('barBot');
+    const uline = $('uline').querySelector('.uline__path');
+    const bloom = $('bloom');
+    const replay = $('replay');
+
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    const rand = (a, b) => a + Math.random() * (b - a);
+    const pick = (a) => a[(Math.random() * a.length) | 0];
+    const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+    const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
+    const lerp = (a, b, t) => a + (b - a) * t;
+    const easeOutCubic = (t) => 1 - Math.pow(1 - t, 3);
+    const easeOutBack = (t) => {
+      const c1 = 1.70158, c3 = c1 + 1;
+      return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+    };
+
+    function shade(hex, amt) {
+      const n = parseInt(hex.slice(1), 16);
+      const r = clamp((n >> 16) + amt, 0, 255);
+      const g = clamp(((n >> 8) & 255) + amt, 0, 255);
+      const b = clamp((n & 255) + amt, 0, 255);
+      return `rgb(${r | 0},${g | 0},${b | 0})`;
+    }
+
+    const BLOSSOM = [
+      { c0: '#ffe1ec', c1: '#ff80aa' },
+      { c0: '#ffd0e0', c1: '#f4577f' },
+      { c0: '#ffc4d2', c1: '#e23b67' },
+      { c0: '#ffd9c4', c1: '#ff8a5b' },
+      { c0: '#ffeec2', c1: '#f6b13e' },
+      { c0: '#ffd2e6', c1: '#e84d9a' },
+    ];
+
+    const T = {
+      trunkStart: 0.10,
+      branchSpan: 1.80,
+      bloomT0: 1.25,
+      bloomSpan: 2.00,
+      petalT0: 2.45,
+      noteStart: 0.45,
+      done: 4.60,
+    };
+
+    const SS = 168;
+
+    function heartShape(c, x, top, w, h) {
+      c.beginPath();
+      c.moveTo(x, top + h * 0.28);
+      c.bezierCurveTo(x, top, x - w * 0.5, top, x - w * 0.5, top + h * 0.28);
+      c.bezierCurveTo(x - w * 0.5, top + h * 0.60, x - w * 0.16, top + h * 0.80, x, top + h);
+      c.bezierCurveTo(x + w * 0.16, top + h * 0.80, x + w * 0.5, top + h * 0.60, x + w * 0.5, top + h * 0.28);
+      c.bezierCurveTo(x + w * 0.5, top, x, top, x, top + h * 0.28);
+      c.closePath();
+    }
+
+    function makeBlossom({ c0, c1 }, soft) {
+      const cv = document.createElement('canvas');
+      cv.width = cv.height = SS;
+      const c = cv.getContext('2d');
+      const w = SS * 0.62, h = SS * 0.58, x = SS / 2, top = SS * 0.17;
+
+      c.save();
+      c.shadowColor = 'rgba(150,38,72,0.32)';
+      c.shadowBlur = SS * 0.085;
+      c.shadowOffsetY = SS * 0.05;
+      c.fillStyle = c1;
+      heartShape(c, x, top, w, h);
+      c.fill();
+      c.restore();
+
+      const g = c.createRadialGradient(x - w * 0.20, top + h * 0.20, h * 0.04, x, top + h * 0.42, h * 0.92);
+      g.addColorStop(0, c0);
+      g.addColorStop(0.55, c1);
+      g.addColorStop(1, shade(c1, -26));
+      heartShape(c, x, top, w, h);
+      c.fillStyle = g;
+      c.fill();
+
+      c.save();
+      heartShape(c, x, top, w, h);
+      c.clip();
+      const g2 = c.createLinearGradient(0, top, 0, top + h);
+      g2.addColorStop(0, 'rgba(255,255,255,0)');
+      g2.addColorStop(0.65, 'rgba(110,16,46,0)');
+      g2.addColorStop(1, 'rgba(110,16,46,0.26)');
+      c.fillStyle = g2;
+      c.fillRect(0, 0, SS, SS);
+      c.globalAlpha = 0.55;
+      c.fillStyle = '#ffffff';
+      c.beginPath();
+      c.ellipse(x - w * 0.15, top + h * 0.24, w * 0.17, h * 0.11, -0.5, 0, Math.PI * 2);
+      c.fill();
+      c.restore();
+
+      if (!soft) return cv;
+
+      const cv2 = document.createElement('canvas');
+      cv2.width = cv2.height = SS;
+      const c2 = cv2.getContext('2d');
+      c2.filter = 'blur(2.6px)';
+      c2.drawImage(cv, 0, 0);
+      c2.filter = 'none';
+      c2.globalCompositeOperation = 'source-atop';
+      c2.globalAlpha = 0.42;
+      c2.fillStyle = '#fff3ea';
+      c2.fillRect(0, 0, SS, SS);
+      return cv2;
+    }
+
+    function makeBokeh(rgb) {
+      const S = 128, cv = document.createElement('canvas');
+      cv.width = cv.height = S;
+      const c = cv.getContext('2d');
+      const g = c.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2);
+      g.addColorStop(0, `rgba(${rgb},0.9)`);
+      g.addColorStop(0.45, `rgba(${rgb},0.22)`);
+      g.addColorStop(1, `rgba(${rgb},0)`);
+      c.fillStyle = g;
+      c.fillRect(0, 0, S, S);
+      return cv;
+    }
+
+    function makeSparkle() {
+      const S = 64, cv = document.createElement('canvas');
+      cv.width = cv.height = S;
+      const c = cv.getContext('2d');
+      const m = S / 2;
+      const g = c.createRadialGradient(m, m, 0, m, m, m);
+      g.addColorStop(0, 'rgba(255,255,255,0.95)');
+      g.addColorStop(0.25, 'rgba(255,236,200,0.5)');
+      g.addColorStop(1, 'rgba(255,236,200,0)');
+      c.fillStyle = g;
+      c.beginPath();
+      c.arc(m, m, m, 0, 6.2832);
+      c.fill();
+      c.fillStyle = 'rgba(255,255,255,0.95)';
+      c.translate(m, m);
+      for (let k = 0; k < 2; k++) {
+        c.beginPath();
+        c.moveTo(0, -m);
+        c.quadraticCurveTo(0, 0, m, 0);
+        c.quadraticCurveTo(0, 0, 0, m);
+        c.quadraticCurveTo(0, 0, -m, 0);
+        c.quadraticCurveTo(0, 0, 0, -m);
+        c.fill();
+        c.rotate(Math.PI / 4);
+        c.scale(0.5, 0.5);
+      }
+      return cv;
+    }
+
+    let SPR = { crisp: [], soft: [] }, BOKEH = [], SPARKLE = null;
+    function buildSprites() {
+      SPR = { crisp: BLOSSOM.map((b) => makeBlossom(b, false)), soft: BLOSSOM.map((b) => makeBlossom(b, true)) };
+      BOKEH = [makeBokeh('255,224,188'), makeBokeh('255,196,214'), makeBokeh('255,238,210')];
+      SPARKLE = makeSparkle();
+    }
+
+    function drawSprite(sprite, x, y, size, rot, alpha) {
+      ctx.save();
+      ctx.translate(x, y);
+      if (rot) ctx.rotate(rot);
+      ctx.globalAlpha = alpha;
+      ctx.drawImage(sprite, -size * 0.5, -size * 0.47, size, size);
+      ctx.restore();
+    }
+
+    let heartPoly = null;
+    function buildHeartPoly() {
+      const raw = [];
+      let minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9;
+      for (let i = 0; i <= 160; i++) {
+        const t = (i / 160) * Math.PI * 2;
+        const x = 16 * Math.pow(Math.sin(t), 3);
+        const y = 13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t);
+        raw.push([x, y]);
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
+      const midX = (minX + maxX) / 2, midY = (minY + maxY) / 2, hw = (maxX - minX) / 2, hh = (maxY - minY) / 2;
+      heartPoly = raw.map(([x, y]) => [(x - midX) / hw, (y - midY) / hh]);
+    }
+    function pointInPoly(x, y) {
+      let inside = false;
+      const p = heartPoly;
+      for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
+        const xi = p[i][0], yi = p[i][1], xj = p[j][0], yj = p[j][1];
+        if (((yi > y) !== (yj > y)) && (x < ((xj - xi) * (y - yi)) / (yj - yi) + xi)) inside = !inside;
+      }
+      return inside;
+    }
+
+    let W = 0, H = 0, dpr = 1;
+    let cx = 0, cy = 0, rx = 0, ry = 0, groundY = 0;
+    let branches = [], hearts = [], petals = [], rested = [], orbs = [], floaters = [], twinkles = [];
+    let bgGrad = null, glowGrad = null, groundGrad = null;
+
+    const quad = (b, t) => {
+      const m = 1 - t, a = m * m, k = 2 * m * t, d = t * t;
+      return { x: a * b.x1 + k * b.cx + d * b.x2, y: a * b.y1 + k * b.cy + d * b.y2 };
+    };
+
+    function barkGrad(x1, y1, x2, y2, depth) {
+      const g = ctx.createLinearGradient(x1, y1, x2, y2);
+      g.addColorStop(0, `hsl(348 26% ${26 + depth * 3}%)`);
+      g.addColorStop(1, `hsl(346 24% ${40 + depth * 5}%)`);
+      return g;
+    }
+
+    function buildScene() {
+      branches = []; hearts = []; petals = []; rested = []; twinkles = []; orbs = []; floaters = [];
+      buildHeartPoly();
+
+      const wide = W / H > 1.2;
+      cx = W * (wide ? 0.57 : 0.5);
+      cy = H * (wide ? 0.37 : 0.38);
+      ry = Math.min(H * (wide ? 0.33 : 0.33), W * 0.34);
+      rx = ry * 1.16;
+      groundY = H * 0.93;
+
+      bgGrad = ctx.createLinearGradient(0, 0, 0, H);
+      bgGrad.addColorStop(0, '#fff3e9');
+      bgGrad.addColorStop(0.46, '#ffe7d6');
+      bgGrad.addColorStop(0.78, '#fcd9c4');
+      bgGrad.addColorStop(1, '#f3c4b5');
+      glowGrad = ctx.createRadialGradient(cx, cy, ry * 0.1, cx, cy, ry * 1.55);
+      glowGrad.addColorStop(0, 'rgba(255,219,170,0.6)');
+      glowGrad.addColorStop(0.5, 'rgba(255,170,150,0.2)');
+      glowGrad.addColorStop(1, 'rgba(255,170,150,0)');
+      groundGrad = ctx.createRadialGradient(cx, H * 1.02, ry * 0.2, cx, H * 1.02, ry * 1.6);
+      groundGrad.addColorStop(0, 'rgba(255,205,165,0.5)');
+      groundGrad.addColorStop(1, 'rgba(255,205,165,0)');
+
+      for (let i = 0; i < 11; i++) {
+        orbs.push({
+          x: rand(0, W), y: rand(0, H), r: rand(W * 0.05, W * 0.17),
+          vy: rand(-6, -16), drift: rand(-0.3, 0.3), phase: rand(0, 6.28),
+          alpha: rand(0.05, 0.13), sprite: pick(BOKEH)
+        });
+      }
+
+      const FN = wide ? 18 : 15;
+      for (let i = 0; i < FN; i++) {
+        const depth = Math.random();
+        floaters.push({
+          x: rand(0, W), y: rand(-H * 0.1, H * 1.1), depth,
+          idx: (Math.random() * BLOSSOM.length) | 0,
+          box: lerp(Math.min(W, H) * 0.025, Math.min(W, H) * 0.075, depth),
+          vy: lerp(7, 20, depth), sway: rand(8, 22), phase: rand(0, 6.28),
+          rot: rand(-0.4, 0.4), vrot: rand(-0.5, 0.5),
+          baseA: lerp(0.16, 0.5, depth), soft: depth < 0.45,
+        });
+      }
+
+      const baseX = cx, baseY = H * 1.0;
+      const trunkTopY = cy + ry * 0.62;
+      const trunkW = Math.max(9, W * 0.024);
+      const limbLen = ry * 0.6;
+      const insidePx = (x, y, m = 0.9) => pointInPoly((x - cx) / (rx * m), (cy - y) / (ry * m));
+
+      function addBranch(x, y, ang, len, w0, depth, t0) {
+        let ex = x + Math.cos(ang) * len, ey = y + Math.sin(ang) * len, clipped = false;
+        if (!insidePx(ex, ey)) {
+          let lo = 0, hi = 1;
+          for (let k = 0; k < 12; k++) {
+            const mid = (lo + hi) / 2;
+            (insidePx(x + Math.cos(ang) * len * mid, y + Math.sin(ang) * len * mid) ? lo = mid : hi = mid);
+          }
+          ex = x + Math.cos(ang) * len * lo; ey = y + Math.sin(ang) * len * lo; clipped = true;
+        }
+        const mx = (x + ex) / 2, my = (y + ey) / 2, perp = ang + Math.PI / 2, bend = rand(-1, 1) * len * 0.12, w1 = w0 * 0.66;
+        branches.push({
+          x1: x, y1: y, cx: mx + Math.cos(perp) * bend, cy: my + Math.sin(perp) * bend,
+          x2: ex, y2: ey, w0, w1, t0, dur: Math.max(0.14, 0.32 - depth * 0.03), depth,
+          grad: barkGrad(x, y, ex, ey, depth)
+        });
+        return { ex, ey, w1, clipped };
+      }
+      function grow(x, y, ang, len, w, depth, t0) {
+        const r = addBranch(x, y, ang, len, w, depth, t0);
+        if (r.clipped || depth >= 6 || len < ry * 0.06) return;
+        const childT0 = t0 + (0.32 - depth * 0.03) * 0.6;
+        const n = Math.random() < 0.55 ? 2 : 3;
+        for (let i = 0; i < n; i++) {
+          const spread = 0.6 * (i - (n - 1) / 2) + rand(-0.22, 0.22), lift = -0.06 + rand(-0.05, 0.05);
+          grow(r.ex, r.ey, ang + spread + lift, len * rand(0.74, 0.84), r.w1, depth + 1, childT0 + i * 0.03);
+        }
+      }
+      addBranch(baseX, baseY, -Math.PI / 2, baseY - trunkTopY, trunkW, 0, T.trunkStart);
+      branches[0].dur = 0.55;
+      const limbT0 = T.trunkStart + 0.36, L = 3;
+      for (let i = 0; i < L; i++) {
+        const ang = -Math.PI / 2 + 0.62 * (i - (L - 1) / 2) + rand(-0.12, 0.12);
+        grow(baseX, trunkTopY, ang, limbLen, trunkW * 0.7, 1, limbT0 + i * 0.05);
+      }
+      const maxT0 = branches.reduce((m, b) => Math.max(m, b.t0 + b.dur), 0);
+      const sc = (T.branchSpan - T.trunkStart) / (maxT0 - T.trunkStart);
+      for (const b of branches) b.t0 = T.trunkStart + (b.t0 - T.trunkStart) * sc;
+
+      const COUNT = Math.round(clamp(rx * ry / 56, 250, 440));
+      const baseBox = clamp(Math.min(W, H) * 0.115, 30, 74);
+      let guard = 0;
+      while (hearts.length < COUNT && guard < COUNT * 50) {
+        guard++;
+        const u = rand(-1.06, 1.06), v = rand(-1.06, 1.06);
+        if (!pointInPoly(u, v)) continue;
+        const x = cx + u * rx, y = cy - v * ry;
+        const d = clamp01(Math.hypot(u, v + 1) / 2.4);
+        const t0 = T.bloomT0 + d * (T.bloomSpan * 0.82) + rand(0, T.bloomSpan * 0.18);
+        const soft = Math.random() < 0.42;
+        hearts.push({
+          x, y, idx: (Math.random() * BLOSSOM.length) | 0, soft,
+          box: baseBox * (soft ? rand(0.6, 0.85) : rand(0.78, 1.12)),
+          rot: rand(-0.55, 0.55), sway: rand(0, 6.28), t0
+        });
+      }
+      hearts.sort((a, b) => (a.soft === b.soft ? a.y - b.y : a.soft ? -1 : 1));
+    }
+
+    function drawBackground() {
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = bgGrad; ctx.fillRect(0, 0, W, H);
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = 1; ctx.fillStyle = groundGrad; ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+    }
+
+    function drawGodRays(t, intensity) {
+      if (intensity <= 0) return;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const ox = cx, oy = cy - ry * 0.35, R = Math.hypot(W, H) * 1.1;
+      const rays = 9, sweep = Math.sin(t * 0.07) * 0.18;
+      for (let i = 0; i < rays; i++) {
+        const a = -Math.PI / 2 + sweep + (i - (rays - 1) / 2) * 0.2;
+        const hw = 0.035 + 0.02 * (0.5 + 0.5 * Math.sin(t * 0.5 + i * 1.7));
+        const a1 = a - hw, a2 = a + hw;
+        const g = ctx.createLinearGradient(ox, oy, ox + Math.cos(a) * R, oy + Math.sin(a) * R);
+        g.addColorStop(0, `rgba(255,232,190,${0.10 * intensity})`);
+        g.addColorStop(0.5, `rgba(255,214,170,${0.05 * intensity})`);
+        g.addColorStop(1, 'rgba(255,214,170,0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.moveTo(ox, oy);
+        ctx.lineTo(ox + Math.cos(a1) * R, oy + Math.sin(a1) * R);
+        ctx.lineTo(ox + Math.cos(a2) * R, oy + Math.sin(a2) * R);
+        ctx.closePath(); ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    function drawGlow(t) {
+      const gi = clamp01((t - T.bloomT0) / (T.bloomSpan * 0.9));
+      if (gi <= 0) return;
+      ctx.save(); ctx.globalAlpha = gi; ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = glowGrad; ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+    }
+
+    function drawBokeh(t, dt) {
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      for (const o of orbs) {
+        o.y += o.vy * dt; o.x += Math.sin(t * 0.3 + o.phase) * o.drift;
+        if (o.y < -o.r) { o.y = H + o.r; o.x = rand(0, W); }
+        ctx.globalAlpha = o.alpha;
+        ctx.drawImage(o.sprite, o.x - o.r, o.y - o.r, o.r * 2, o.r * 2);
+      }
+      ctx.restore();
+    }
+
+    function drawFloaters(t, dt, front) {
+      const appear = clamp01((t - 0.2) / 1.4);
+      if (appear <= 0) return;
+      for (const f of floaters) {
+        if ((f.depth >= 0.6) !== front) continue;
+        f.y -= f.vy * dt;
+        f.x += Math.sin(t * 0.5 + f.phase) * f.sway * dt;
+        f.rot += f.vrot * dt;
+        if (f.y < -f.box) { f.y = H + f.box; f.x = rand(0, W); }
+        drawSprite((f.soft ? SPR.soft : SPR.crisp)[f.idx], f.x, f.y, f.box, f.rot, f.baseA * appear);
+      }
+    }
+
+    function drawBranches(t) {
+      ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      for (const b of branches) {
+        const f = clamp01((t - b.t0) / b.dur);
+        if (f <= 0) continue;
+        const e = easeOutCubic(f);
+        ctx.strokeStyle = b.grad;
+        const steps = 12, last = Math.max(1, Math.ceil(steps * e));
+        let prev = quad(b, 0);
+        for (let i = 1; i <= last; i++) {
+          const tt = Math.min(e, i / steps), p = quad(b, tt);
+          ctx.lineWidth = lerp(b.w0, b.w1, tt);
+          ctx.beginPath(); ctx.moveTo(prev.x, prev.y); ctx.lineTo(p.x, p.y); ctx.stroke();
+          prev = p;
+        }
+      }
+    }
+
+    function drawHearts(t) {
+      const breathe = 1 + Math.sin(t * 0.8) * 0.012;
+      for (const h of hearts) {
+        const p = clamp01((t - h.t0) / 0.6);
+        if (p <= 0) continue;
+        const scale = Math.max(0, easeOutBack(p));
+        let alpha = clamp01(p * 1.7); if (h.soft) alpha *= 0.8;
+        const settled = clamp01((t - h.t0 - 0.6) / 0.7);
+        const sway = settled * Math.sin(t * 1.5 + h.sway) * (h.box * 0.05);
+        const rise = (1 - easeOutCubic(p)) * h.box * 0.45;
+        const hx = cx + (h.x - cx) * breathe + sway;
+        const hy = cy + (h.y - cy) * breathe - rise;
+        drawSprite((h.soft ? SPR.soft : SPR.crisp)[h.idx], hx, hy, h.box * scale, h.rot + sway * 0.012, alpha);
+      }
+    }
+
+    function updateTwinkles(t, dt) {
+      const active = t > T.bloomT0 + T.bloomSpan * 0.45;
+      if (active && twinkles.length < 9 && Math.random() < 0.5) {
+        const h = hearts[(Math.random() * hearts.length) | 0];
+        if (h) twinkles.push({ x: h.x, y: h.y, size: rand(0.6, 1.3) * (Math.min(W, H) * 0.05), age: 0, life: rand(0.7, 1.2), rot: rand(0, 6.28) });
+      }
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      for (let i = twinkles.length - 1; i >= 0; i--) {
+        const s = twinkles[i]; s.age += dt;
+        const k = s.age / s.life;
+        if (k >= 1) { twinkles.splice(i, 1); continue; }
+        const a = Math.sin(k * Math.PI);
+        drawSprite(SPARKLE, s.x, s.y, s.size * (0.6 + 0.4 * a), s.rot + k * 1.2, a);
+      }
+      ctx.restore();
+    }
+
+    function spawnPetal() {
+      const h = hearts[(Math.random() * hearts.length) | 0];
+      if (!h) return;
+      petals.push({
+        x: h.x + rand(-8, 8), y: h.y + rand(-8, 8), vy: rand(14, 30),
+        vx: rand(-8, 8), sway: rand(0.6, 1.4), phase: rand(0, 6.28),
+        box: h.box * rand(0.34, 0.6), idx: h.idx, rot: rand(0, 6.28),
+        vrot: rand(-1.4, 1.4), age: 0, land: groundY + rand(-6, H * 0.05)
+      });
+    }
+
+    function drawPetals(t, dt) {
+      for (let i = petals.length - 1; i >= 0; i--) {
+        const p = petals[i]; p.age += dt; p.vy += 8 * dt;
+        p.x += (p.vx + Math.sin(t * p.sway + p.phase) * 16) * dt;
+        p.y += p.vy * dt; p.rot += p.vrot * dt;
+        if (p.y >= p.land) {
+          rested.push({ x: clamp(p.x, 6, W - 6), y: p.land, box: p.box, idx: p.idx, rot: p.rot, a: rand(0.7, 0.95) });
+          if (rested.length > 90) rested.shift();
+          petals.splice(i, 1); continue;
+        }
+        const a = p.age < 0.3 ? p.age / 0.3 : 1;
+        drawSprite(SPR.crisp[p.idx], p.x, p.y, p.box, p.rot, a);
+      }
+    }
+
+    function drawRested() {
+      for (const r of rested) drawSprite(SPR.crisp[r.idx], r.x, r.y, r.box, r.rot, r.a);
+    }
+
+    function showWish(on) { wishEl.classList.toggle('is-in', on); }
+
+    let treeStartT = 0, treeLastT = 0, treeRAF = 0, lastPetal = 0, replayArmed = false;
+
+    function treeFrame(now) {
+      if (!treeStartT) { treeStartT = now; treeLastT = now; }
+      const t = (now - treeStartT) / 1000;
+      const dt = Math.min(0.05, (now - treeLastT) / 1000);
+      treeLastT = now;
+
+      const rays = clamp01((t - T.bloomT0) / T.bloomSpan);
+
+      drawBackground();
+      drawGodRays(t, rays);
+      drawGlow(t);
+      drawBokeh(t, dt);
+      drawFloaters(t, dt, false);
+      drawBranches(t);
+      drawHearts(t);
+      updateTwinkles(t, dt);
+      if (t > T.petalT0 && now - lastPetal > 150) { spawnPetal(); spawnPetal(); lastPetal = now; }
+      drawPetals(t, dt);
+      drawRested();
+      drawFloaters(t, dt, true);
+
+      showWish(t >= T.noteStart);
+
+      if (!replayArmed && t >= T.done + 1.0) { replayArmed = true; armReplay(); }
+
+      treeRAF = requestAnimationFrame(treeFrame);
+    }
+
+    function treeStart() {
+      treeStartT = 0; treeLastT = 0; lastPetal = 0; replayArmed = false;
+      buildScene();
+      if (!treeRAF) treeRAF = requestAnimationFrame(treeFrame);
+    }
+
+    function treeStop() {
+      if (treeRAF) { cancelAnimationFrame(treeRAF); treeRAF = 0; }
+      ctx.clearRect(0, 0, W, H);
+    }
+
+    function drawFinal() {
+      buildScene();
+      drawBackground(); drawGodRays(0, 1); drawGlow(T.done); drawBokeh(0, 0); drawFloaters(99, 0, false);
+      drawBranches(99); drawHearts(99);
+      for (let i = 0; i < 40; i++) {
+        const h = hearts[(Math.random() * hearts.length) | 0];
+        if (h) rested.push({ x: clamp(h.x + rand(-W * 0.3, W * 0.3), 6, W - 6), y: groundY + rand(-6, H * 0.05), box: h.box * 0.5, idx: h.idx, rot: rand(0, 6.28), a: 0.85 });
+      }
+      drawRested(); drawFloaters(99, 0, true);
+      showWish(true);
+    }
+
+    function splitWord(el) {
+      const chars = [...el.textContent];
+      el.textContent = '';
+      return chars.map((c) => {
+        const s = document.createElement('span');
+        s.className = 'hl__ch';
+        s.textContent = c === ' ' ? '\u00A0' : c;
+        el.appendChild(s);
+        return s;
+      });
+    }
+    const line1Chars = splitWord($('wLine1'));
+    const line2Chars = splitWord($('wLine2'));
+    const kChars = [...line1Chars, ...line2Chars];
+
+    function buildMotes() {
+      motes.innerHTML = '';
+      for (let i = 0; i < 12; i++) {
+        const m = document.createElement('span');
+        m.className = 'mote';
+        const s = rand(4, 12);
+        m.style.width = m.style.height = `${s}px`;
+        m.style.left = `${rand(4, 96)}%`;
+        m.style.top = `${rand(10, 96)}%`;
+        motes.appendChild(m);
+        gsap.set(m, { opacity: rand(0.25, 0.7) });
+        gsap.to(m, { y: -rand(40, 140), x: rand(-30, 30), duration: rand(7, 14), repeat: -1, yoyo: true, ease: 'sine.inOut', delay: -rand(0, 8) });
+        gsap.to(m, { opacity: rand(0.1, 0.5), duration: rand(2.5, 5), repeat: -1, yoyo: true, ease: 'sine.inOut' });
+      }
+    }
+
+    const tip = $('tip');
+    let svgScale = 1, arrowBaseX = 0, arrowBaseY = 0, maxDraw = 120, curDraw = 0;
+    let pullUX = 0, pullUY = 1;
+    const REST_NOCK = 96;
+    const nockProxy = { val: REST_NOCK };
+
+    function applyNock() {
+      const y = nockProxy.val;
+      strL.setAttribute('y2', y); strR.setAttribute('y2', y); serving.setAttribute('cy', y);
+    }
+
+    function refreshRig() {
+      const gripX = W * 0.24, gripY = H * 0.76;
+      const heartX = W * 0.5, heartY = H * 0.33;
+      const aimRad = Math.atan2(heartX - gripX, gripY - heartY);
+      pullUX = -Math.sin(aimRad); pullUY = Math.cos(aimRad);
+
+      nockProxy.val = REST_NOCK; applyNock();
+      gsap.set(archery, { rotation: 0, scale: 1, x: 0, y: 0 });
+      archery.style.left = '0px'; archery.style.top = '0px';
+      gsap.set(arrow, { x: 0, y: 0 });
+      const aR = archery.getBoundingClientRect();
+      const bR = bow.getBoundingClientRect();
+      const sR = serving.getBoundingClientRect();
+      const rR = arrow.getBoundingClientRect();
+      svgScale = bR.width / 460;
+      const gripLX = (bR.left - aR.left) + 0.5 * bR.width;
+      const gripLY = (bR.top - aR.top) + (240 / 300) * bR.height;
+      const nockLX = (sR.left - aR.left) + 0.5 * sR.width;
+      const nockLY = (sR.top - aR.top) + 0.5 * sR.height;
+      arrowBaseX = nockLX - ((rR.left - aR.left) + 0.5 * rR.width);
+      arrowBaseY = nockLY - ((rR.top - aR.top) + (205 / 220) * rR.height);
+
+      archery.style.left = (gripX - gripLX) + 'px';
+      archery.style.top = (gripY - gripLY) + 'px';
+      gsap.set(archery, { transformOrigin: `${gripLX}px ${gripLY}px`, rotation: aimRad * 180 / Math.PI });
+      gsap.set(arrow, { x: arrowBaseX, y: arrowBaseY });
+      maxDraw = Math.min(bR.height * 0.72, H * 0.16, 132);
+      curDraw = 0;
+    }
+
+    function setDraw(d) {
+      curDraw = clamp(d, 0, maxDraw);
+      gsap.set(arrow, { x: arrowBaseX, y: arrowBaseY + curDraw });
+      nockProxy.val = REST_NOCK + curDraw / svgScale; applyNock();
+      gsap.set(aim, { opacity: 0.55 * (curDraw / maxDraw) });
+    }
+
+    let beatTL = null;
+    function startBeat() {
+      gsap.set(targetHeart, { scale: 1 });
+      gsap.set(heartGlow, { scale: 1, opacity: 0.7 });
+      beatTL = gsap.timeline({ repeat: -1, repeatDelay: 0.5 });
+      beatTL.to(targetHeart, { scale: 1.07, duration: 0.13, ease: 'power2.out' }, 0)
+        .to(heartGlow, { scale: 1.15, opacity: 0.9, duration: 0.13, ease: 'power2.out' }, 0)
+        .to(targetHeart, { scale: 1.0, duration: 0.2, ease: 'power2.in' }, 0.13)
+        .to(targetHeart, { scale: 1.05, duration: 0.12, ease: 'power2.out' }, 0.3)
+        .to(targetHeart, { scale: 1.0, duration: 0.5, ease: 'power2.inOut' }, 0.42)
+        .to(heartGlow, { scale: 1.0, opacity: 0.7, duration: 0.7, ease: 'power2.inOut' }, 0.3);
+    }
+    function stopBeat() { if (beatTL) { beatTL.kill(); beatTL = null; } gsap.set(targetHeart, { scale: 1 }); }
+
+    function miniHeartSVG(fill) {
+      return `<svg viewBox="0 0 24 22" width="100%" height="100%"><path d="M12 20C5.5 15 1.5 11.4 1.5 6.9 1.5 3.6 4 1.5 7 1.5c2 0 3.4 1.1 5 3 1.6-1.9 3-3 5-3 3 0 5.5 2.1 5.5 5.4C23.5 11.4 19.5 15 12 20Z" fill="${fill}"/></svg>`;
+    }
+    function burstHearts() {
+      const r = target.getBoundingClientRect();
+      const hr = hero.getBoundingClientRect();
+      const ox = r.left - hr.left + r.width / 2;
+      const oy = r.top - hr.top + r.height * 0.42;
+      const cols = ['#ff6f97', '#ffb14e', '#ff8fae', '#ffd36a', '#e23b67'];
+      const frag = document.createDocumentFragment();
+      const nodes = [];
+      for (let i = 0; i < 12; i++) {
+        const heart = i < 8;
+        const el = document.createElement('span');
+        el.className = 'burst';
+        const s = heart ? rand(12, 22) : rand(4, 8);
+        el.style.cssText = `position:absolute;left:${ox}px;top:${oy}px;width:${s}px;height:${s}px;margin:${-s / 2}px 0 0 ${-s / 2}px;pointer-events:none;z-index:4;`;
+        if (heart) el.innerHTML = miniHeartSVG(pick(cols));
+        else { el.style.borderRadius = '50%'; el.style.background = 'radial-gradient(circle,#fff,rgba(255,210,150,0) 70%)'; }
+        frag.appendChild(el); nodes.push({ el, heart });
+      }
+      hero.appendChild(frag);
+      nodes.forEach(({ el, heart }) => {
+        const ang = rand(-Math.PI, 0);
+        const dist = rand(heart ? 70 : 40, heart ? 190 : 120);
+        gsap.to(el, {
+          x: Math.cos(ang) * dist, y: Math.sin(ang) * dist - rand(10, 50),
+          rotation: rand(-120, 120), scale: heart ? rand(0.7, 1.2) : rand(0.4, 1),
+          duration: rand(0.7, 1.15), ease: 'power2.out',
+        });
+        gsap.to(el, { opacity: 0, duration: 0.5, delay: rand(0.35, 0.6), ease: 'power1.in', onComplete: () => el.remove() });
+      });
+    }
+
+    function shotGeom() {
+      const tipR = tip.getBoundingClientRect();
+      const tRect = target.getBoundingClientRect();
+      const tipX = tipR.left + tipR.width / 2, tipY = tipR.top + tipR.height / 2;
+      const tcx = tRect.left + tRect.width / 2, tcy = tRect.top + tRect.height / 2;
+      const flightDist = Math.hypot(tcx - tipX, tcy - tipY);
+      const fallPx = Math.min(H * 0.26, H - tcy - tRect.height * 0.4);
+      const impactX = tcx, impactY = tcy + fallPx;
+      const distC = Math.hypot(Math.max(impactX, W - impactX), Math.max(impactY, H - impactY));
+      const reach = Math.hypot(W / 2, H / 2);
+      return {
+        arrowStartY: arrowBaseY + curDraw,
+        arrowFlyY: arrowBaseY + curDraw - flightDist,
+        drawnNock: REST_NOCK + curDraw / svgScale,
+        fallPx, fx: impactX - W / 2, fy: impactY - H / 2,
+        floodScale: (distC * 1.12) / 70, bloomScale: (reach * 1.2) / 30,
+      };
+    }
+
+    let filmTL = null;
+    function buildFilm(m) {
+      const t = gsap.timeline({
+        paused: true,
+        onComplete: () => {
+          gsap.set(field, { autoAlpha: 0 });
+          treeStart();
+          gsap.to(bloom, { autoAlpha: 0, duration: 1.15, ease: 'power2.out' });
+        },
+      });
+
+      t.set(target, { y: 0, scaleX: 1, scaleY: 1, opacity: 1 })
+        .set(arrow, { opacity: 1, x: arrowBaseX, y: m.arrowStartY, scaleY: 1 })
+        .set([flood, bloom], { autoAlpha: 0, scale: 0.001, x: 0, y: 0 })
+        .set(flood, { x: m.fx, y: m.fy })
+        .set(field, { autoAlpha: 0 })
+        .set('.blob', { opacity: 0 })
+        .set(camera, { scale: 1, yPercent: 0 })
+        .set(fgrid, { xPercent: 0, yPercent: 0 })
+        .set(barTop, { yPercent: -100 })
+        .set(barBot, { yPercent: 100 })
+        .set(kEyebrow, { opacity: 0, y: 12 })
+        .set(kSub, { opacity: 0, y: 12 })
+        .set(kChars, { transformPerspective: 620, transformOrigin: '50% 100%', yPercent: 135, rotationX: -82 })
+        .set(uline, { drawn: 0 });
+
+      t.fromTo(nockProxy, { val: m.drawnNock }, { val: REST_NOCK, duration: 0.5, ease: 'elastic.out(1,0.34)', onUpdate: applyNock }, 0)
+        .to(arrow, { y: m.arrowFlyY, duration: 0.26, ease: 'power2.in' }, 0)
+        .to(arrow, { scaleY: 1.16, duration: 0.14, ease: 'power2.in' }, 0)
+        .to(arrow, { scaleY: 1.0, duration: 0.1, ease: 'power1.out' }, 0.16)
+        .to(aim, { opacity: 0, duration: 0.18 }, 0)
+        .to([eyebrow, hint], { opacity: 0, duration: 0.2, ease: 'power1.out' }, 0);
+
+      t.add(burstHearts, 0.26)
+        .to(target, { x: 7, y: -9, duration: 0.06, ease: 'power2.out' }, 0.26)
+        .to(target, { x: 0, y: 0, duration: 0.32, ease: 'power2.out' }, 0.32)
+        .to(target, { scale: 1.14, duration: 0.06, ease: 'power2.out' }, 0.26)
+        .to(target, { scale: 1.0, duration: 0.26, ease: 'power2.inOut' }, 0.32)
+        .to(arrow, { rotation: '+=4', duration: 0.05, yoyo: true, repeat: 4, ease: 'sine.inOut' }, 0.27)
+        .set(arrow, { rotation: 0 }, 0.52)
+        .to(arrow, { opacity: 0, duration: 0.16, ease: 'power1.out' }, 0.56);
+
+      t.to(target, { y: m.fallPx, scaleX: 0.84, scaleY: 1.3, duration: 0.34, ease: 'power1.in' }, 0.64)
+        .to(target, { scaleX: 1.4, scaleY: 0.6, duration: 0.07, ease: 'power2.out' }, 0.98)
+        .set(flood, { autoAlpha: 1 }, 1.00)
+        .fromTo(flood, { scale: 0.02 }, { scale: m.floodScale, duration: 0.34, ease: 'power2.in' }, 1.00)
+        .to(target, { opacity: 0, duration: 0.12, ease: 'power1.out' }, 1.06);
+
+      t.set(field, { autoAlpha: 1 }, 1.32)
+        .set(hero, { autoAlpha: 0 }, 1.33)
+        .to('.blob', { opacity: 1, duration: 0.6, ease: 'power2.out' }, 1.34)
+        .set(flood, { autoAlpha: 0 }, 1.36);
+
+      t.fromTo(camera, { scale: 1.0, yPercent: 0 }, { scale: 1.07, yPercent: -1.3, duration: 2.6, ease: 'none' }, 1.38)
+        .fromTo(fgrid, { xPercent: 0, yPercent: 0 }, { xPercent: -1.5, yPercent: -1.0, duration: 2.6, ease: 'none' }, 1.38);
+
+      t.to(barTop, { yPercent: 0, duration: 0.6, ease: 'power2.out' }, 1.5)
+        .to(barBot, { yPercent: 0, duration: 0.6, ease: 'power2.out' }, 1.5);
+
+      t.to(kEyebrow, { opacity: 1, y: 0, duration: 0.45, ease: 'power3.out' }, 1.54)
+        .to(line1Chars, { yPercent: 0, rotationX: 0, duration: 0.55, ease: 'power3.out', stagger: 0.033 }, 1.68)
+        .to(line2Chars, { yPercent: 0, rotationX: 0, duration: 0.55, ease: 'power3.out', stagger: 0.033 }, 2.06)
+        .to(uline, { drawn: 1, duration: 0.45, ease: 'power2.inOut' }, 2.54)
+        .to(kSub, { opacity: 1, y: 0, duration: 0.45, ease: 'power3.out' }, 2.74);
+
+      t.to(barTop, { yPercent: -100, duration: 0.5, ease: 'power2.in' }, 3.32)
+        .to(barBot, { yPercent: 100, duration: 0.5, ease: 'power2.in' }, 3.32)
+        .set(bloom, { autoAlpha: 1 }, 3.42)
+        .fromTo(bloom, { scale: 0.02 }, { scale: m.bloomScale, duration: 0.58, ease: 'power2.in' }, 3.42);
+
+      return t;
+    }
+
+    let played = false, drawing = false, startPX = 0, startPY = 0, startDraw = 0;
+
+    function fire() {
+      if (played) return;
+      played = true;
+      drawing = false;
+      stopBeat();
+      filmTL = buildFilm(shotGeom());
+      filmTL.play(0);
+    }
+
+    function springBack() {
+      const from = curDraw;
+      gsap.to({ d: from }, { d: 0, duration: 0.55, ease: 'elastic.out(1,0.4)', onUpdate() { setDraw(this.targets()[0].d); } });
+    }
+
+    function autoFire() {
+      if (played) return;
+      gsap.to({ d: curDraw }, {
+        d: maxDraw * 0.94, duration: 0.62, ease: 'power2.inOut',
+        onUpdate() { setDraw(this.targets()[0].d); },
+        onComplete: () => gsap.delayedCall(0.16, fire),
+      });
+    }
+
+    archery.addEventListener('pointerdown', (e) => {
+      if (played) return;
+      drawing = true;
+      try { archery.setPointerCapture(e.pointerId); } catch (_) {}
+      startPX = e.clientX; startPY = e.clientY; startDraw = curDraw;
+      e.preventDefault();
+    });
+    archery.addEventListener('pointermove', (e) => {
+      if (!drawing) return;
+      const proj = (e.clientX - startPX) * pullUX + (e.clientY - startPY) * pullUY;
+      setDraw(startDraw + proj);
+    });
+    function endDraw() {
+      if (!drawing) return;
+      drawing = false;
+      if (curDraw > maxDraw * 0.26) fire(); else springBack();
+    }
+    archery.addEventListener('pointerup', endDraw);
+    archery.addEventListener('pointercancel', endDraw);
+    archery.addEventListener('keydown', (e) => {
+      if (played) return;
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); autoFire(); }
+    });
+
+    function enter() {
+      gsap.set(hero, { autoAlpha: 1 });
+      refreshRig();
+      setDraw(0);
+      gsap.set([eyebrow, hint], { opacity: 0, y: 14 });
+      gsap.set(target, { opacity: 0, y: 10, scaleX: 0.9, scaleY: 0.9 });
+      gsap.set(archery, { opacity: 0, scale: 0.85 });
+      gsap.set(heartGlow, { opacity: 0, scale: 1 });
+      gsap.set(arrow, { opacity: 1 });
+
+      const tl = gsap.timeline({ onComplete: startBeat });
+      tl.to(target, { opacity: 1, y: 0, scaleX: 1, scaleY: 1, duration: 0.8, ease: 'power3.out' }, 0.1)
+        .to(heartGlow, { opacity: 0.7, duration: 0.8, ease: 'power2.out' }, 0.2)
+        .to(archery, { opacity: 1, scale: 1, duration: 0.8, ease: 'power3.out' }, 0.28)
+        .to(eyebrow, { opacity: 1, y: 0, duration: 0.7, ease: 'power3.out' }, 0.4)
+        .to(hint, { opacity: 1, y: 0, duration: 0.7, ease: 'power3.out' }, 0.7);
+    }
+
+    function armReplay() {
+      replay.hidden = false;
+      requestAnimationFrame(() => replay.classList.add('is-shown'));
+      if (window.unlockScroll) window.unlockScroll();
+    }
+
+    function resetAll() {
+      if (window.lockScroll) window.lockScroll();
+      treeStop();
+      showWish(false);
+      replayArmed = false;
+      replay.classList.remove('is-shown'); replay.hidden = true;
+      if (filmTL) { filmTL.pause(0); }
+      gsap.set([flood, bloom], { autoAlpha: 0 });
+      gsap.set(field, { autoAlpha: 0 });
+      gsap.set(arrow, { opacity: 1, scaleY: 1 });
+      played = false;
+      enter();
+    }
+
+    function resize() {
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      W = canvas.clientWidth; H = canvas.clientHeight;
+      canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      buildSprites();
+      buildScene();
+      if (reduceMotion) { drawFinal(); return; }
+      if (played && filmTL) {
+        const at = filmTL.time(); const active = filmTL.isActive();
+        filmTL = buildFilm(shotGeom());
+        filmTL.pause(at);
+        if (active) filmTL.play(at);
+      } else {
+        refreshRig(); setDraw(0);
+      }
+    }
+    let resizeRAF = 0;
+    window.addEventListener('resize', () => { if (resizeRAF) return; resizeRAF = requestAnimationFrame(() => { resizeRAF = 0; resize(); }); });
+
+    resize();
+
+    if (reduceMotion) {
+      drawFinal();
+      window.addEventListener('load', () => window.unlockScroll && window.unlockScroll());
+    } else {
+      buildMotes();
+      document.fonts && document.fonts.ready.then(() => { refreshRig(); setDraw(0); });
+      enter();
+      replay.addEventListener('click', resetAll);
+    }
+  </script>
+
+  <script>
+  (function(){
+    const CFG = window.BIRTHDAY_CONFIG || { music:[], photos:[] };
+    const root = document.documentElement;
+    const $id = (i) => document.getElementById(i);
+
+    /* ---------- link helper: direct links, Dropbox, Google Drive ---------- */
+    function norm(u, kind){
+      u = (u || '').trim(); if(!u) return '';
+      const d = u.match(/drive\.google\.com\/file\/d\/([\w-]+)/) || u.match(/drive\.google\.com\/(?:open|uc)\?(?:[^#]*&)?id=([\w-]+)/);
+      if(d) return 'https://drive.google.com/uc?export=' + (kind === 'audio' ? 'download' : 'view') + '&id=' + d[1];
+      if(/^https?:\/\/(www\.)?dropbox\.com/.test(u)){
+        u = u.replace(/^https?:\/\/(www\.)?dropbox\.com/, 'https://dl.dropboxusercontent.com');
+        u = /[?&]dl=\d/.test(u) ? u.replace(/([?&])dl=\d/, '$1raw=1') : u + (u.includes('?') ? '&' : '?') + 'raw=1';
+      }
+      return u;
+    }
+    const heartSVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 2.7 5 6 5c2 0 3.4 1.1 4 2.4h4C14.6 6.1 16 5 18 5c3.3 0 5.1 3.4 3.6 6.8C19.5 16.4 12 21 12 21z"/></svg>';
+
+    /* ---------- scroll lock / unlock ---------- */
+    const hintBtn = $id('scrollHint');
+    window.unlockScroll = function(){
+      root.classList.add('can-scroll');
+      if(hintBtn){ hintBtn.hidden = false; requestAnimationFrame(() => hintBtn.classList.add('is-shown')); }
+    };
+    window.lockScroll = function(){
+      root.classList.remove('can-scroll');
+      window.scrollTo(0, 0);
+      if(hintBtn){ hintBtn.classList.remove('is-shown'); hintBtn.hidden = true; }
+      stopAllMusic();
+      closeLb();
+    };
+    if(hintBtn) hintBtn.addEventListener('click', () => $id('music').scrollIntoView({ behavior:'smooth', block:'start' }));
+    $id('toTop').addEventListener('click', () => window.scrollTo({ top:0, behavior:'smooth' }));
+    /* the little hint fades away once you start scrolling */
+    window.addEventListener('scroll', () => { if(hintBtn) hintBtn.style.visibility = window.scrollY > window.innerHeight * 0.4 ? 'hidden' : 'visible'; }, { passive:true });
+
+    /* ---------- MUSIC ---------- */
+    const players = [];
+    const fmt = (s) => { if(!isFinite(s)) return '0:00'; s = Math.max(0, Math.floor(s)); return Math.floor(s/60) + ':' + String(s%60).padStart(2,'0'); };
+
+    function stopAllMusic(except){
+      players.forEach((p) => { if(p !== except) p.pause(); });
+    }
+
+    (CFG.music || []).slice(0,3).forEach((m, i) => {
+      const el = document.createElement('article');
+      el.className = 'track';
+      el.innerHTML =
+        '<div class="disc" aria-hidden="true"><span>&hearts;</span></div>' +
+        '<h3 class="track__title"></h3>' +
+        '<p class="track__artist"></p>' +
+        '<div class="track__row"><button class="btn-play" type="button" aria-label="Play">' +
+          '<svg class="i-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>' +
+          '<svg class="i-pause" viewBox="0 0 24 24"><path d="M7 5h4v14H7zm6 0h4v14h-4z"/></svg>' +
+        '</button></div>' +
+        '<input class="seek" type="range" min="0" max="1000" value="0" step="1" aria-label="Seek" />' +
+        '<div class="times"><span class="t-cur">0:00</span><span class="t-dur">0:00</span></div>' +
+        '<p class="track__note"></p>' +
+        '<button class="linkbtn pick" type="button">choose song file</button>' +
+        '<input class="sr-file" type="file" accept="audio/*" tabindex="-1" />';
+      el.querySelector('.track__title').textContent = m.title || ('Song ' + (i+1));
+      el.querySelector('.track__artist').textContent = m.artist || '';
+      $id('tracks').appendChild(el);
+
+      const audio = new Audio();
+      audio.preload = 'metadata';
+      let hasSrc = false;
+      const btn = el.querySelector('.btn-play');
+      const seek = el.querySelector('.seek');
+      const cur = el.querySelector('.t-cur');
+      const dur = el.querySelector('.t-dur');
+      const note = el.querySelector('.track__note');
+      const pick = el.querySelector('.pick');
+      const file = el.querySelector('.sr-file');
+      let seeking = false;
+
+      function setSrc(url){
+        audio.src = url; hasSrc = !!url; note.textContent = '';
+        seek.value = 0; cur.textContent = '0:00';
+        if(url) audio.load();
+      }
+      setSrc(norm(m.src, 'audio'));
+      if(!hasSrc) note.textContent = 'add your song here ♥';
+
+      const api = {
+        pause(){ audio.pause(); },
+        audio
+      };
+      players.push(api);
+
+      function play(){
+        if(!hasSrc){ file.click(); return; }
+        stopAllMusic(api);
+        const p = audio.play();
+        if(p && p.catch) p.catch(() => { note.textContent = 'could not play — check the song link'; el.classList.remove('is-playing'); });
+      }
+      btn.addEventListener('click', () => { if(audio.paused) play(); else audio.pause(); });
+      pick.addEventListener('click', () => file.click());
+      file.addEventListener('change', () => {
+        const f = file.files && file.files[0]; if(!f) return;
+        stopAllMusic(); setSrc(URL.createObjectURL(f));
+        if(!el.querySelector('.track__title').textContent || /^Song /.test(el.querySelector('.track__title').textContent)) el.querySelector('.track__title').textContent = f.name.replace(/\.[^.]+$/, '');
+        play();
+      });
+
+      audio.addEventListener('play',  () => { el.classList.add('is-playing');  btn.setAttribute('aria-label','Pause'); });
+      audio.addEventListener('pause', () => { el.classList.remove('is-playing'); btn.setAttribute('aria-label','Play'); });
+      audio.addEventListener('ended', () => { el.classList.remove('is-playing'); seek.value = 0; cur.textContent = '0:00'; audio.currentTime = 0; });
+      audio.addEventListener('loadedmetadata', () => { dur.textContent = fmt(audio.duration); });
+      audio.addEventListener('timeupdate', () => {
+        if(seeking) return;
+        cur.textContent = fmt(audio.currentTime);
+        if(audio.duration) seek.value = (audio.currentTime / audio.duration) * 1000;
+      });
+      audio.addEventListener('error', () => { if(hasSrc){ note.textContent = "couldn't load this song — check the link"; el.classList.remove('is-playing'); } });
+      seek.addEventListener('input', () => { seeking = true; if(audio.duration) cur.textContent = fmt(seek.value/1000*audio.duration); });
+      seek.addEventListener('change', () => { if(audio.duration) audio.currentTime = seek.value/1000*audio.duration; seeking = false; });
+    });
+
+    /* ---------- 12 PHOTOS ---------- */
+    const grid = $id('grid');
+    const items = [];
+    for(let i = 0; i < 12; i++){
+      const p = (CFG.photos || [])[i] || { src:'', text:'' };
+      const fig = document.createElement('figure');
+      fig.className = 'ph';
+      fig.innerHTML =
+        '<div class="ph__card"><button class="ph__frame" type="button"></button>' +
+        '<input class="sr-file" type="file" accept="image/*" tabindex="-1" /></div>' +
+        '<figcaption class="ph__cap"></figcaption>';
+      fig.querySelector('.ph__cap').textContent = p.text || '';
+      const frame = fig.querySelector('.ph__frame');
+      const file = fig.querySelector('.sr-file');
+      const item = { url:'', text:p.text || '' };
+      items.push(item);
+
+      function showEmpty(msg){
+        frame.innerHTML = '<div class="ph__empty">' + heartSVG + '<span>' + msg + '</span></div>';
+        item.url = '';
+      }
+      function setImg(url){
+        if(!url){ showEmpty('tap to add photo'); return; }
+        const img = new Image();
+        img.alt = item.text || ('Photo ' + (i+1));
+        img.decoding = 'async'; img.loading = 'lazy';
+        img.referrerPolicy = 'no-referrer';
+        img.onerror = () => showEmpty("couldn't load — tap to choose a photo");
+        img.onload = () => { item.url = url; };
+        img.src = url;
+        frame.innerHTML = ''; frame.appendChild(img);
+        item.url = url;
+      }
+      setImg(norm(p.src, 'image'));
+
+      frame.addEventListener('click', () => {
+        if(item.url) openLb(items.indexOf(item)); else file.click();
+      });
+      file.addEventListener('change', () => { const f = file.files && file.files[0]; if(f) setImg(URL.createObjectURL(f)); });
+      grid.appendChild(fig);
+    }
+
+    /* gentle reveal while scrolling */
+    const figs = grid.querySelectorAll('.ph');
+    if('IntersectionObserver' in window){
+      const io = new IntersectionObserver((es) => es.forEach((e) => { if(e.isIntersecting){ e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold:.12 });
+      figs.forEach((f) => io.observe(f));
+    } else figs.forEach((f) => f.classList.add('in'));
+
+    /* ---------- lightbox ---------- */
+    const lb = $id('lb'), lbImg = $id('lbImg'), lbCap = $id('lbCap');
+    let cursor = 0;
+    function loaded(){ return items.map((it, idx) => it.url ? idx : -1).filter((x) => x >= 0); }
+    function show(idx){ cursor = idx; lbImg.src = items[idx].url; lbCap.textContent = items[idx].text; }
+    function openLb(idx){ show(idx); lb.classList.add('open'); }
+    function closeLb(){ lb.classList.remove('open'); }
+    function step(d){
+      const l = loaded(); if(l.length < 2) return;
+      const pos = l.indexOf(cursor);
+      show(l[(pos + d + l.length) % l.length]);
+    }
+    $id('lbX').addEventListener('click', closeLb);
+    $id('lbPv').addEventListener('click', () => step(-1));
+    $id('lbNx').addEventListener('click', () => step(1));
+    lb.addEventListener('click', (e) => { if(e.target === lb) closeLb(); });
+    document.addEventListener('keydown', (e) => {
+      if(!lb.classList.contains('open')) return;
+      if(e.key === 'Escape') closeLb();
+      if(e.key === 'ArrowLeft') step(-1);
+      if(e.key === 'ArrowRight') step(1);
+    });
+  })();
+  </script>
+<script>
+  /* gentle reveal for the birthday note */
+  (function(){
+    var c = document.getElementById('noteCard'); if(!c) return;
+    if('IntersectionObserver' in window){
+      var io = new IntersectionObserver(function(es){ es.forEach(function(e){ if(e.isIntersecting){ c.classList.add('in'); io.disconnect(); } }); }, { threshold:.15 });
+      io.observe(c);
+    } else c.classList.add('in');
+  })();
+  </script>
+</body>
+</html>
